@@ -2,6 +2,7 @@
 import { EmployerAgentRequests } from '../../components/agents/AgentMaster';
 import { EmployerAnalyticsPanel, EmployerDashboardFull, EmployerPayrollPanel, EmployerPromotionsPanel, EmployerReviewsPanel } from '../../components/employer/EmployerMaster';
 import { VisaCases } from '../../components/visa/Visa';
+import { WalletCard } from '../../components/dashboard/DashboardWidgets';
 import { useEffect, useState } from 'react';
 import { apiRequest } from '../../api/client';
 import { MouButton, PartnerStats, askMouSignature } from '../../components/recruitment/PartnershipMou';
@@ -16,6 +17,7 @@ export function EmployerWorkspace({ tab, user, onFlash, onChanged }) {
   if (tab === 'analytics') return <EmployerAnalyticsPanel />;
   if (tab === 'reviews') return <EmployerReviewsPanel onFlash={onFlash} />;
   if (tab === 'promotions') return <EmployerPromotionsPanel onFlash={onFlash} />;
+  if (tab === 'wallet') return <WalletCard onFlash={onFlash} />; // master 4: Employer Wallet
   if (tab === 'payroll') return <EmployerPayrollPanel onFlash={onFlash} />;
   if (tab === 'post') return <EmployerPostJobPanel onFlash={onFlash} />;
   if (tab === 'jobs') return <EmployerJobsPanel onFlash={onFlash} />;

@@ -348,6 +348,7 @@ const WORKSPACES = {
       { key: 'analytics', label: 'Analytics', icon: FaChartLine },
       { key: 'reviews', label: 'Reviews & Trust', icon: FaStar },
       { key: 'promotions', label: 'Promotions & Packages', icon: FaSackDollar },
+      { key: 'wallet', label: 'Wallet & Transactions', icon: FaWallet },
       { key: 'payroll', label: 'Salary Management', icon: FaSackDollar },
       { key: 'partnerships', label: 'Institution Partnerships', icon: FaHandshake },
       { key: 'staff', label: 'Company Staff', icon: FaUserGear },
@@ -5865,6 +5866,10 @@ function ProfilePanel({ user, onFlash, onChanged }) {
             <p><strong>Name:</strong> {user.fullName}</p>
             <p><strong>Email:</strong> {user.email} {user.emailVerified ? <Tag status="approved" /> : <Tag status="pending" />}</p>
             <p><strong>Phone:</strong> {user.phone || '—'}</p>
+            {/* What was entered at sign-up (country, city, company) shows here, not only the phone. */}
+            {user.country && <p><strong>Country:</strong> {user.country}</p>}
+            {user.city && <p><strong>City:</strong> {user.city}</p>}
+            {user.companyName && <p><strong>Company:</strong> {user.companyName}</p>}
             <p><strong>Roles:</strong> {user.roles.join(', ')}</p>
             <p><strong>Status:</strong> {user.status}</p>
             <p className="flex items-center" style={{ gap: 8 }}>

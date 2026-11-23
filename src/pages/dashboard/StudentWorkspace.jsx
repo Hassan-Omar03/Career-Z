@@ -1017,7 +1017,7 @@ function StudentLearningAnalyticsPanel({ onFlash }) {
         <>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3" style={{ marginBottom: 24 }}>
             <div className="card" style={{ padding: 18 }}>
-              <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', color: 'var(--ink-soft)' }}>Overall Average</span>
+              <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', color: 'var(--ink-soft)' }}>Average of graded results</span>
               <strong style={{ fontSize: 22, fontFamily: 'Fraunces, serif', display: 'block', marginTop: 6 }}>{data.overallAverage ?? '—'}%</strong>
             </div>
             <div className="card" style={{ padding: 18 }}>
