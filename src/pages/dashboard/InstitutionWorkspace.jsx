@@ -1092,7 +1092,7 @@ function FeePlansSection({ institutionId, onFlash }) {
       billingFrequency: program.billingFrequency || 'monthly', billingIntervalCount: program.billingIntervalCount || 1,
       academicYearStart: program.academicYearStart ? program.academicYearStart.slice(0, 10) : '', academicYearEnd: program.academicYearEnd ? program.academicYearEnd.slice(0, 10) : '',
       firstDueDate: program.firstDueDate ? program.firstDueDate.slice(0, 10) : '', invoiceGenerationDay: program.invoiceGenerationDay || 1,
-      dueDay: program.dueDay || 10, gracePeriodDays: program.gracePeriodDays || 0, numberOfTerms: program.numberOfTerms || 1,
+      dueDay: program.dueDay || 10, gracePeriodDays: program.gracePeriodDays || 0, numberOfTerms: program.numberOfTerms || 1, installments: program.installments || 1,
       installmentsPerBillingCycle: program.installmentsPerBillingCycle || 1, autoGenerateInvoices: program.autoGenerateInvoices !== false,
       autoSendReminders: program.autoSendReminders !== false, lateFeeEnabled: program.lateFeeEnabled || false,
       lateFeeType: program.lateFeeType || 'fixed', lateFeeValue: program.lateFeeValue || 0, maximumLateFee: program.maximumLateFee ?? '',
@@ -1143,6 +1143,9 @@ function FeePlansSection({ institutionId, onFlash }) {
                 )}
                 {['term', 'semester'].includes(form.billingFrequency) && (
                   <label className="text-xs">Number of Terms<input type="number" min={1} className="form-input" style={{ width: 90, marginTop: 4 }} value={form.numberOfTerms} onChange={(e) => setForm({ ...form, numberOfTerms: Number(e.target.value) })} /></label>
+                )}
+                {['monthly', 'quarterly', 'biannual', 'custom'].includes(form.billingFrequency) && !form.academicYearEnd && (
+                  <label className="text-xs">Number of Bills<input type="number" min={1} className="form-input" title="The total tuition is split into this many bills. Set an academic year end to split by date instead." style={{ width: 90, marginTop: 4 }} value={form.installments} onChange={(e) => setForm({ ...form, installments: Number(e.target.value) })} /></label>
                 )}
                 <label className="text-xs">Instalments per Cycle<input type="number" min={1} className="form-input" style={{ width: 90, marginTop: 4 }} value={form.installmentsPerBillingCycle} onChange={(e) => setForm({ ...form, installmentsPerBillingCycle: Number(e.target.value) })} /></label>
               </div>
@@ -1730,7 +1733,7 @@ function InstitutionAdmissionsPanel({ onFlash }) {
   const [sections, setSections] = useState([]);
   const [programs, setPrograms] = useState([]);
   const emptyAdditionalFees = () => Object.fromEntries(['exam', 'hostel', 'transport', 'library', 'activity'].map((type) => [type, { enabled: false, amount: '' }]));
-  const [programForm, setProgramForm] = useState({ name: '', department: '', classSection: '', durationTerms: 8, admissionFee: '', totalTuitionFee: '', installments: 8, currency: 'PKR', additionalFees: emptyAdditionalFees() });
+  const [programForm, setProgramForm] = useState({ name: '', department: '', classSection: '', durationTerms: 8, admissionFee: '', totalTuitionFee: '', installments: 1, currency: 'PKR', additionalFees: emptyAdditionalFees() });
 
   function load(instId) {
     apiRequest(`/institution-applications/institution/${instId}`).then(setApps).catch((err) => onFlash(err.message));
@@ -1744,7 +1747,7 @@ function InstitutionAdmissionsPanel({ onFlash }) {
     try {
       await apiRequest(`/institutions/${institution._id}/programs`, { method: 'POST', body: { ...programForm, durationTerms: Number(programForm.durationTerms), admissionFee: Number(programForm.admissionFee) || 0, totalTuitionFee: Number(programForm.totalTuitionFee), installments: Number(programForm.installments) } });
       onFlash('Program, section and complete fee plan saved.', 'success');
-      setProgramForm({ name: '', department: '', classSection: sections[0]?._id || '', durationTerms: 8, admissionFee: '', totalTuitionFee: '', installments: 8, currency: 'PKR', additionalFees: emptyAdditionalFees() }); load(institution._id);
+      setProgramForm({ name: '', department: '', classSection: sections[0]?._id || '', durationTerms: 8, admissionFee: '', totalTuitionFee: '', installments: 1, currency: 'PKR', additionalFees: emptyAdditionalFees() }); load(institution._id);
     } catch (err) { onFlash(err.message); }
   }
   useEffect(() => { if (institution) load(institution._id); }, [institution]);
@@ -1848,7 +1851,7 @@ function InstitutionAdmissionsPanel({ onFlash }) {
           <label className="institution-field"><span>Number of terms</span><input className="form-input" type="number" min="1" placeholder="Terms" value={programForm.durationTerms} onChange={(e) => setProgramForm({ ...programForm, durationTerms: e.target.value })} style={{ maxWidth: 90 }} /></label>
           <label className="institution-field"><span>Admission fee</span><input className="form-input" type="number" min="0" placeholder="Admission fee" value={programForm.admissionFee} onChange={(e) => setProgramForm({ ...programForm, admissionFee: e.target.value })} /></label>
           <label className="institution-field"><span>Total degree tuition</span><input className="form-input" type="number" min="1" placeholder="Total degree tuition" required value={programForm.totalTuitionFee} onChange={(e) => setProgramForm({ ...programForm, totalTuitionFee: e.target.value })} /></label>
-          <label className="institution-field"><span>Installments</span><input className="form-input" type="number" min="1" placeholder="Installments" value={programForm.installments} onChange={(e) => setProgramForm({ ...programForm, installments: e.target.value })} style={{ maxWidth: 110 }} /></label>
+          <label className="institution-field"><span>Installments</span><input className="form-input" type="number" min="1" placeholder="Installments" value={programForm.installments} onChange={(e) => setProgramForm({ ...programForm, installments: e.target.value })} style={{ maxWidth: 110 }} /><small style={{ color: 'var(--ink-soft)' }}>{Number(programForm.totalTuitionFee) > 0 ? (Number(programForm.installments) > 1 ? `The student gets ${programForm.installments} monthly bills of about ${programForm.currency} ${(Number(programForm.totalTuitionFee) / Number(programForm.installments)).toLocaleString(undefined, { maximumFractionDigits: 2 })}` : `The student gets one bill of ${programForm.currency} ${Number(programForm.totalTuitionFee).toLocaleString()}`) : '1 = the full amount in one bill'}</small></label>
           <label className="institution-field"><span>Currency</span><input className="form-input" placeholder="Currency" value={programForm.currency} onChange={(e) => setProgramForm({ ...programForm, currency: e.target.value.toUpperCase() })} style={{ maxWidth: 90 }} /></label>
         <div className="institution-fee-options">
           {['exam', 'hostel', 'transport', 'library', 'activity'].map((type) => {
