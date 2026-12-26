@@ -80,7 +80,7 @@ export function AdminWorkspace({ tab, user, roles, onFlash, onChanged }) {
   if (tab === 'visa') return <div className="institution-ui"><AdminVisaPanel onFlash={onFlash} /></div>;
   if (tab === 'ads') return <div className="institution-ui"><AdminAdsPanel onFlash={onFlash} /></div>;
   if (tab === 'moderation') return <div className="institution-ui"><AdminModerationPanel onFlash={onFlash} /></div>;
-  if (tab === 'allUsers') return <div className="institution-ui"><AdminUsersPanel onFlash={onFlash} /></div>;
+  if (tab === 'allUsers') return <div className="institution-ui"><AdminUsersPanel onFlash={onFlash} isSuperAdmin={roles.includes('super_admin')} /></div>;
   if (tab === 'plugins') return <div className="institution-ui"><AdminPluginsPanel onFlash={onFlash} /></div>;
   if (tab === 'commentsRatings') return <div className="institution-ui"><AdminCommentsRatingsPanel onFlash={onFlash} /></div>;
   if (tab === 'marketplaceReview') return <div className="institution-ui"><AdminListingReview onFlash={onFlash} /></div>;

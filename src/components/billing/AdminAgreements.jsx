@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { apiRequest } from '../../api/client';
 import { showConfirm } from '../../utils/appDialog';
 import { downloadAgreement, downloadSigned } from './agreementPdf';
@@ -61,68 +62,113 @@ function Template({ c, terms, onFlash, reload }) {
   );
 }
 
-function SendCustom({ data, onFlash, reload }) {
-  const [email, setEmail] = useState('');
-  const [found, setFound] = useState(null);
+function CustomDialog({ id, onClose, onFlash, onSent }) {
+  const [data, setData] = useState(null);
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState(false);
-  const pick = (id) => {
-    const c = data.categories.find((x) => x.id === id);
-    setForm({ category: id, title: c.title, text: c.text, rates: Object.fromEntries(c.rates.map((r) => [r.id, r.manual])) });
+  const [error, setError] = useState('');
+  const pick = (d, category) => {
+    const c = d.categories.find((x) => x.id === category);
+    setForm({ category, title: c.title, text: c.text, rates: Object.fromEntries(c.rates.map((r) => [r.id, r.manual])) });
   };
-  async function find(e) {
-    e.preventDefault();
-    try { const r = await apiRequest(`/billing/admin/find-account?email=${encodeURIComponent(email)}`); setFound(r); pick(r.agreements[0]?.category || 'institute'); } catch (err) { setFound(null); onFlash?.(err.message); }
-  }
+  useEffect(() => { let live = true; apiRequest(`/billing/admin/people/${id}`).then((d) => { if (!live) return; setData(d); pick(d, d.agreements[0]?.category || 'seller'); }).catch((e) => live && setError(e.message)); return () => { live = false; }; }, [id]);
   async function send(e) {
     e.preventDefault();
-    if (missing(form.rates)) return onFlash?.('Type the manual percentage.');
-    setBusy(true);
-    try { await apiRequest('/billing/admin/custom-agreements', { method: 'POST', body: { user: found.user._id, ...form } }); onFlash?.(`Agreement sent to ${found.user.fullName}.`, 'success'); setFound(null); setForm(null); setEmail(''); reload(); } catch (err) { onFlash?.(err.message); } finally { setBusy(false); }
-  }
-  async function withdraw(c) {
-    if (!(await showConfirm(`Withdraw the custom agreement of ${c.user?.fullName}? The automatic agreement is sent instead.`, { confirmLabel: 'Withdraw' }))) return;
-    try { await apiRequest(`/billing/admin/custom-agreements/${c._id}`, { method: 'DELETE' }); onFlash?.('Withdrawn. The automatic agreement was sent.', 'success'); reload(); } catch (err) { onFlash?.(err.message); }
+    if (missing(form.rates)) return setError('Type the manual percentage.');
+    setBusy(true); setError('');
+    try { await apiRequest('/billing/admin/custom-agreements', { method: 'POST', body: { user: id, ...form } }); onFlash?.(`Agreement sent to ${data.user.fullName}: message, email and Wallet.`, 'success'); onSent?.(); onClose(); } catch (err) { setError(err.message); setBusy(false); }
   }
   const cat = form && data.categories.find((x) => x.id === form.category);
+  return createPortal(
+    <div className="u-modal-overlay open" onClick={onClose}>
+      <div className="u-modal u-modal-lg" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Send custom agreement">
+        <div className="u-modal-head"><h3>Send custom agreement</h3><button type="button" className="u-modal-close" aria-label="Close" onClick={onClose}>×</button></div>
+        <div className="u-modal-body text-sm" style={{ display: 'grid', gap: 10 }}>
+          {!form && !error && <p role="status">Loading…</p>}
+          {form && <form onSubmit={send} style={{ display: 'grid', gap: 10 }}>
+            <span><strong>{data.user.fullName}</strong> · {data.user.email}</span>
+            <p className="text-xs" style={{ margin: 0, ...soft }}>It goes to this person's messages, email and Wallet, and replaces the automatic agreement of the same category.</p>
+            <label className="text-xs">Category{data.agreements.length > 0 ? ' (✓ = detected from the account)' : ''}
+              <select className="form-select" value={form.category} onChange={(e) => pick(data, e.target.value)}>{data.categories.map((c) => <option key={c.id} value={c.id}>{c.label}{data.agreements.some((a) => a.category === c.id) ? ' ✓' : ''}</option>)}</select>
+            </label>
+            <Rates rates={cat.rates} value={form.rates} onChange={(rates) => setForm({ ...form, rates })} />
+            <label className="text-xs">Title<input className="form-input" value={form.title} maxLength={120} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
+            <label className="text-xs">Agreement<textarea className="form-input" rows={9} value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} /></label>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Sending…' : 'Send agreement'}</button>
+              <button type="button" className="btn" onClick={() => downloadAgreement({ title: form.title, text: form.text, rates: shown(cat.rates, form.rates), person: `${data.user.fullName} (${data.user.email})` }).catch((e) => setError(e.message))}>See PDF</button>
+            </div>
+          </form>}
+          {error && <p role="alert" style={{ margin: 0, color: 'var(--rose)' }}>{error}</p>}
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+export function CustomAgreementButton({ id, onFlash, onSent, className = 'btn', style, label = 'Send custom agreement' }) {
+  const [open, setOpen] = useState(false);
+  return (<>
+    <button type="button" className={className} style={style} title="Send custom agreement" onClick={() => setOpen(true)}>{label}</button>
+    {open && <CustomDialog id={id} onClose={() => setOpen(false)} onFlash={onFlash} onSent={onSent} />}
+  </>);
+}
+
+const ROLES = [['institution_owner', 'Institutes'], ['academy_owner', 'Academies'], ['teacher', 'Teachers'], ['employer', 'Employers'], ['education_agent', 'Agents'], ['marketplace_seller', 'Marketplace sellers'], ['donor', 'Donors'], ['student', 'Students'], ['parent', 'Parents']];
+
+// Everybody on CareerZ, what they signed, and a button to send each one an agreement.
+function People({ data, onFlash, reload }) {
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState({ q: '', role: '', page: 1 });
+  const [list, setList] = useState(null);
+  const load = useCallback(() => apiRequest(`/billing/admin/people?page=${filter.page}&role=${filter.role}&q=${encodeURIComponent(filter.q)}`).then(setList).catch((e) => onFlash?.(e.message)), [filter]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, [load]);
+  async function withdraw(c, name) {
+    if (!(await showConfirm(`Withdraw the custom agreement of ${name}? The automatic agreement is sent instead.`, { confirmLabel: 'Withdraw' }))) return;
+    try { await apiRequest(`/billing/admin/custom-agreements/${c._id}`, { method: 'DELETE' }); onFlash?.('Withdrawn. The automatic agreement applies again.', 'success'); reload(); load(); } catch (err) { onFlash?.(err.message); }
+  }
   return (
     <div style={{ display: 'grid', gap: 12 }}>
-      <p className="text-xs" style={{ margin: 0, ...soft }}>Write an agreement for one account. It replaces the automatic one for that person, with its own percentages.</p>
-      <form onSubmit={find} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <input className="form-input" style={{ flex: '1 1 220px', maxWidth: 340 }} type="email" required placeholder="Account email" aria-label="Account email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <button type="submit" className="btn">Find account</button>
+      <form onSubmit={(e) => { e.preventDefault(); setFilter({ ...filter, q: q.trim(), page: 1 }); }} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <select className="form-select" style={{ width: 200 }} aria-label="Account type" value={filter.role} onChange={(e) => setFilter({ ...filter, role: e.target.value, page: 1 })}><option value="">Everyone</option>{ROLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <input className="form-input" style={{ flex: '1 1 200px' }} type="search" placeholder="Search name, email or phone" aria-label="Search people" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button type="submit" className="btn">Search</button>
       </form>
-      {found && form && <form onSubmit={send} style={{ display: 'grid', gap: 10 }}>
-        <span className="text-sm"><strong>{found.user.fullName}</strong> · {found.user.email}</span>
-        <label className="text-xs">Category{found.agreements.length > 0 ? ' (detected from the account)' : ''}
-          <select className="form-select" value={form.category} onChange={(e) => pick(e.target.value)}>{data.categories.map((c) => <option key={c.id} value={c.id}>{c.label}{found.agreements.some((a) => a.category === c.id) ? ' ✓' : ''}</option>)}</select>
-        </label>
-        <Rates rates={cat.rates} value={form.rates} onChange={(rates) => setForm({ ...form, rates })} />
-        <label className="text-xs">Title<input className="form-input" value={form.title} maxLength={120} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
-        <label className="text-xs">Agreement<textarea className="form-input" rows={9} value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} /></label>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Sending…' : 'Send agreement'}</button>
-          <button type="button" className="btn" onClick={() => downloadAgreement({ title: form.title, text: form.text, rates: shown(cat.rates, form.rates), terms: data.settings, person: `${found.user.fullName} (${found.user.email})` }).catch((e) => onFlash?.(e.message))}>See PDF</button>
+      {!list && <p role="status" className="text-xs">Loading…</p>}
+      {list?.users.length === 0 && <p className="admin-notice">Nobody found.</p>}
+      {list?.users.map((u) => (
+        <div key={u._id} className="text-xs" style={{ ...row, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+          <span style={{ overflowWrap: 'anywhere' }}><strong className="text-sm">{u.fullName}</strong><br />{u.email}{u.phone ? ` · ${u.phone}` : ''}</span>
+          <span>{u.agreements.length === 0 ? <span style={soft}>No agreement needed</span> : u.agreements.map((a) => <span key={a.category} style={{ display: 'block' }}>{a.label}{a.custom ? ' (custom)' : ''}: <strong style={{ color: a.signed ? 'var(--emerald)' : 'var(--gold)' }}>{a.signed ? 'signed' : 'not signed'}</strong></span>)}</span>
+          <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            <CustomAgreementButton id={u._id} onFlash={onFlash} onSent={() => { reload(); load(); }} style={small} />
+            {data.custom.filter((c) => c.user?._id === u._id).map((c) => <button key={c._id} type="button" className="btn" style={small} onClick={() => withdraw(c, u.fullName)}>Withdraw custom</button>)}
+          </span>
         </div>
-      </form>}
-      {data.custom.map((c) => <div key={c._id} className="text-xs" style={row}><span><strong>{c.user?.fullName}</strong> · {c.user?.email}</span><span>{c.title}</span><button type="button" className="btn" style={small} onClick={() => withdraw(c)}>Withdraw</button></div>)}
+      ))}
+      {list && list.pages > 1 && <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <button type="button" className="btn" style={small} disabled={list.page <= 1} onClick={() => setFilter({ ...filter, page: list.page - 1 })}>Previous</button>
+        <span className="text-xs">Page {list.page} of {list.pages} ({list.total} people)</span>
+        <button type="button" className="btn" style={small} disabled={list.page >= list.pages} onClick={() => setFilter({ ...filter, page: list.page + 1 })}>Next</button>
+      </div>}
     </div>
   );
 }
 
 export default function AdminAgreements({ data, onFlash, isSuperAdmin, reload }) {
-  const [view, setView] = useState('signed');
+  const [view, setView] = useState(isSuperAdmin ? 'people' : 'signed');
   const c = data.categories.find((x) => x.id === view);
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       <label className="text-xs">Show
         <select className="form-select" style={{ maxWidth: 340 }} value={view} onChange={(e) => setView(e.target.value)}>
+          {isSuperAdmin && <option value="people">All people: send a custom agreement</option>}
           <option value="signed">Signed agreements</option>
-          {isSuperAdmin && <option value="custom">Send a custom agreement</option>}
           {isSuperAdmin && <optgroup label="Automatic agreements">{data.categories.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>}
         </select>
       </label>
-      {view === 'custom' && <SendCustom data={data} onFlash={onFlash} reload={reload} />}
+      {view === 'people' && <People data={data} onFlash={onFlash} reload={reload} />}
       {c && <Template key={`${c.id}-${c.version}-${c.rates.map((r) => r.manual).join()}`} c={c} terms={data.settings} onFlash={onFlash} reload={reload} />}
       {view === 'signed' && <>
         {data.agreements.length === 0 && <p className="admin-notice">Nobody has signed yet.</p>}

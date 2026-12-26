@@ -1,3 +1,4 @@
+import { CustomAgreementButton } from '../billing/AdminAgreements';
 import { useEffect, useState } from 'react';
 import { apiRequest } from '../../api/client';
 import { showConfirm, showPrompt } from '../../utils/appDialog';
@@ -87,7 +88,7 @@ export function AdminModerationPanel({ onFlash }) {
 const ROLES = ['student', 'parent', 'teacher', 'institution_owner', 'academy_owner', 'institution_staff', 'employer', 'education_agent', 'donor', 'marketplace_seller', 'admin', 'super_admin', 'platform_staff'];
 const label = (s) => String(s || '').replace(/_/g, ' ');
 
-export function AdminUsersPanel({ onFlash }) {
+export function AdminUsersPanel({ onFlash, isSuperAdmin }) {
   const [q, setQ] = useState(''), [role, setRole] = useState(''), [page, setPage] = useState(1), [data, setData] = useState(null), [open, setOpen] = useState(null);
   const load = (p = page) => apiRequest(`/admin/moderation/users?page=${p}${role ? `&role=${role}` : ''}${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''}`).then(setData).catch((e) => onFlash(e.message));
   useEffect(() => { load(1); setPage(1); }, [role]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -116,8 +117,9 @@ export function AdminUsersPanel({ onFlash }) {
                 <td className="text-xs">{u.city || '–'}</td>
                 <td><span className={`tag ${u.status === 'active' ? 'approved' : 'rejected'}`}>{u.status === 'deleted' ? 'deleted' : u.status}</span></td>
                 <td className="text-xs">{date(u.createdAt)}</td>
-                <td className="mod-row-actions">
+                <td className="mod-row-actions" style={{ whiteSpace: 'normal', minWidth: 190 }}>
                   <button type="button" className="btn btn-outline btn-sm" onClick={() => setOpen(u._id)}>Details</button>
+                  {isSuperAdmin && ['active', 'suspended'].includes(u.status) && !u.roles.some((r) => ['super_admin', 'admin', 'platform_staff'].includes(r)) && <CustomAgreementButton id={u._id} onFlash={onFlash} label="Agreement" className="btn btn-outline btn-sm" />}
                   {!u.roles.includes('super_admin') && u.status !== 'deleted' && (u.status === 'active' ? <button type="button" className="btn btn-outline btn-sm" onClick={() => setStatus(u, 'suspended')}>Suspend</button> : <button type="button" className="btn btn-outline btn-sm" onClick={() => setStatus(u, 'active')}>Activate</button>)}
                 </td>
               </tr>
