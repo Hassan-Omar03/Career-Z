@@ -1,3 +1,4 @@
+import AppDialogHost from './components/AppDialogHost';
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Home from './pages/Home';
@@ -129,6 +130,8 @@ export default function App() {
   return (
     <>
     <ScrollToTop />
+    {/* Confirm and reason popups, on every page (My Orders uses them too). */}
+    <AppDialogHost />
     <FloatingShare />
     <PublicAssistant />
     <Suspense fallback={<div style={{ padding: 40 }}>Loading…</div>}>

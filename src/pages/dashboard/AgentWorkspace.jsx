@@ -8,7 +8,7 @@ import { apiRequest } from '../../api/client';
 import { ApplicantContact, CvDownload, HiringStatusControl } from '../../components/dashboard/ApplicantTools';
 import { FaAward, FaBell, FaBriefcase, FaCalendarCheck, FaFileLines, FaSackDollar, FaShieldHalved, FaUser, FaUsers, FaWallet, FaXmark } from 'react-icons/fa6';
 import InterviewJoin from '../../components/dashboard/InterviewJoin';
-import { ReceivingAccount } from '../../components/payments/ManualPay';
+import { ReceivingAccount, IncomingManualPayments } from '../../components/payments/ManualPay';
 import { QuickActions, RecentActivity } from '../../components/dashboard/DashboardWidgets';
 import { ComingSoon, CustomSelect, EmployerJobsPanel, EmployerPostJobPanel, INTERVIEW_STATUS, NotificationsPanel, PayoutRequestForm, ProfilePanel, RolesPanel, SummaryCard, SupportComplaintPanel, Table, Tag } from '../Dashboard';
 
@@ -624,6 +624,7 @@ function AgentWalletPanel({ onFlash }) {
   return (
     <div>
       <ReceivingAccount onFlash={onFlash} />
+      <IncomingManualPayments onFlash={onFlash} />
       <h3 className="font-semibold" style={{ marginBottom: 4, marginTop: 16 }}>Wallet</h3>
       <p className="text-xs" style={{ color: 'var(--ink-soft)', marginBottom: 18 }}>No real payment processor is wired up yet — "Withdraw Funds" creates a real, trackable request; nothing here moves actual money.</p>
       {currencies.length === 0 && (

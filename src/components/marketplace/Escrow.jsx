@@ -13,8 +13,16 @@ const ESCROW = {
   refund_due: ['warn', 'Refund being sent'],
   refunded: ['bad', 'Refunded']
 };
+// Orders the buyer paid straight to the seller (monthly billing): CareerZ holds nothing.
+const DIRECT = {
+  held: ['warn', 'Paid to the seller'],
+  disputed: ['bad', 'In dispute'],
+  released: ['good', 'Completed'],
+  refund_due: ['warn', 'Seller must refund'],
+  refunded: ['bad', 'Refunded']
+};
 export function EscrowChip({ o }) {
-  const s = ESCROW[o?.escrow?.status];
+  const s = (o?.direct ? DIRECT : ESCROW)[o?.escrow?.status];
   return s ? <span className={`esc-chip ${s[0]}`}>{s[1]}</span> : null;
 }
 
@@ -66,7 +74,7 @@ function DisputeBox({ o, side, onFlash, onDone }) {
   }
   return (
     <div className={`esc-dispute${d.open ? ' open' : ''}`}>
-      <strong>{d.open ? 'Dispute open: CareerZ is checking' : `Dispute decided: ${d.decision === 'release' ? 'paid to the seller' : 'refund to the buyer'}`}</strong>
+      <strong>{d.open ? 'Dispute open: CareerZ is checking' : `Dispute decided: ${d.decision === 'release' ? (o.direct ? 'for the seller' : 'paid to the seller') : 'refund to the buyer'}`}</strong>
       <p>{d.reason}</p>
       {(d.evidence || []).map((ev, i) => <small key={i}>{ev.by === 'buyer' ? 'Buyer' : 'Seller'} · {new Date(ev.at).toLocaleDateString()}: {ev.note || 'file'}{ev.file && <> · <button type="button" className="esc-link" onClick={() => openEvidence(i)}>open file</button></>}</small>)}
       {!d.open && d.note && <small>CareerZ: {d.note}</small>}
@@ -82,22 +90,30 @@ export function BuyerEscrowActions({ o, onFlash, onDone }) {
   const held = o.escrow?.status === 'held';
   const digital = Boolean(o.product?.digital?.fileName);
   const canOpen = digital && o.paymentStatus === 'paid' && !['refund_due', 'refunded'].includes(o.escrow?.status);
+  async function refundReceived() {
+    if (!(await showConfirm(`Confirm only after you see the money in your account.`, { title: 'Refund received', confirmLabel: 'Yes, I received it' }))) return;
+    try { await apiRequest(`/marketplace/orders/${o._id}/refund-received`, { method: 'POST' }); onFlash('Refund confirmed.', 'success'); onDone(); } catch (e) { onFlash(e.message); }
+  }
   async function confirm() {
-    if (!(await showConfirm('Confirm you received the item and it is as described? CareerZ then pays the seller. You cannot open a dispute after this.', { title: 'Confirm received', confirmLabel: 'Yes, I received it' }))) return;
-    try { await apiRequest(`/marketplace/orders/${o._id}/confirm-received`, { method: 'POST' }); onFlash('Thank you. The seller has been paid.', 'success'); onDone(); } catch (e) { onFlash(e.message); }
+    if (!(await showConfirm(o.direct ? 'Confirm you received the item and it is as described? The order is then completed and you cannot open a dispute.' : 'Confirm you received the item and it is as described? CareerZ then pays the seller. You cannot open a dispute after this.', { title: 'Confirm received', confirmLabel: 'Yes, I received it' }))) return;
+    try { await apiRequest(`/marketplace/orders/${o._id}/confirm-received`, { method: 'POST' }); onFlash(o.direct ? 'Thank you. The order is completed.' : 'Thank you. The seller has been paid.', 'success'); onDone(); } catch (e) { onFlash(e.message); }
   }
   if (!o.escrow?.status) return null;
   return (
     <div className="esc-box">
       <EscrowChip o={o} />
-      {held && o.deliveryCode && <p className="esc-code">Your delivery code: <b>{o.deliveryCode}</b><small>Give it to the seller only when the item is in your hands. It releases the payment.</small></p>}
+      {held && o.deliveryCode && <p className="esc-code">Your delivery code: <b>{o.deliveryCode}</b><small>Give it to the seller only when the item is in your hands. {o.direct ? 'It completes the order.' : 'It releases the payment.'}</small></p>}
       {canOpen && <div className="esc-actions"><button type="button" className="btn btn-primary" onClick={() => openOrderFile(o._id, 'view', onFlash)}>Read online</button>{o.product.digital.access !== 'online' && <button type="button" className="btn" onClick={() => openOrderFile(o._id, 'download', onFlash)}>Download PDF</button>}</div>}
       {canOpen && <small className="esc-muted">Your copy carries your name, user ID and purchase date.</small>}
       {held && <div className="esc-actions"><button type="button" className="btn" onClick={confirm}>Confirm received</button><button type="button" className="btn staff-remove" onClick={() => setDisputing(true)}>Problem? Open a dispute</button></div>}
-      {held && <small className="esc-muted">{digital ? 'If you do nothing, the seller is paid 3 days after you first open the file.' : 'If you do nothing, the seller is paid 7 days after delivery.'}</small>}
+      {held && <small className="esc-muted">{o.direct ? `If you do nothing, the order completes ${digital ? '3 days after you first open the file' : '7 days after delivery'}.` : digital ? 'If you do nothing, the seller is paid 3 days after you first open the file.' : 'If you do nothing, the seller is paid 7 days after delivery.'}</small>}
+      {o.direct && o.escrow.status === 'refund_due' && <>
+        <small className="esc-muted">The seller has to send your money back.{o.escrow.refundRef ? ` They say it was sent, transaction ${o.escrow.refundRef}.` : ''} Press the button only after it reaches your account.</small>
+        <div className="esc-actions"><button type="button" className="btn btn-primary" onClick={refundReceived}>Refund received</button></div>
+      </>}
       <DisputeBox o={o} side="buyer" onFlash={onFlash} onDone={onDone} />
       {o.escrow.status === 'refunded' && o.escrow.refundRef && <small className="esc-muted">Refund transaction: {o.escrow.refundRef}</small>}
-      {disputing && <EvidenceForm title="Open a dispute" withReason onCancel={() => setDisputing(false)} onSubmit={async (b) => { try { await apiRequest(`/marketplace/orders/${o._id}/dispute`, { method: 'POST', body: b }); onFlash('Dispute opened. CareerZ holds the money until it decides.', 'success'); setDisputing(false); onDone(); } catch (e) { onFlash(e.message); } }} />}
+      {disputing && <EvidenceForm title="Open a dispute" withReason onCancel={() => setDisputing(false)} onSubmit={async (b) => { try { await apiRequest(`/marketplace/orders/${o._id}/dispute`, { method: 'POST', body: b }); onFlash(o.direct ? 'Dispute opened. CareerZ will check both sides.' : 'Dispute opened. CareerZ holds the money until it decides.', 'success'); setDisputing(false); onDone(); } catch (e) { onFlash(e.message); } }} />}
     </div>
   );
 }
@@ -110,13 +126,23 @@ export function SellerEscrowActions({ o, onFlash, onDone }) {
   async function deliver() {
     const code = await showPrompt('Ask the buyer for the 6-digit delivery code from their order, and enter it when you hand the item over.', { title: 'Delivered with code', placeholder: '123456', confirmLabel: 'Confirm delivery', required: true });
     if (!code) return;
-    try { await apiRequest(`/marketplace/orders/${o._id}/deliver`, { method: 'POST', body: { code: code.trim() } }); onFlash('Delivered. The payment is in your wallet.', 'success'); onDone(); } catch (e) { onFlash(e.message); }
+    try { await apiRequest(`/marketplace/orders/${o._id}/deliver`, { method: 'POST', body: { code: code.trim() } }); onFlash(o.direct ? 'Delivered. The order is completed.' : 'Delivered. The payment is in your wallet.', 'success'); onDone(); } catch (e) { onFlash(e.message); }
+  }
+  async function refundSent() {
+    const reference = await showPrompt(`Send ${o.currency} ${Number(o.totalPrice).toLocaleString()} back to ${o.buyer?.fullName || 'the buyer'}, then enter the transaction ID.`, { title: 'Refund sent', placeholder: 'Transaction ID', required: true });
+    if (!reference) return;
+    try { await apiRequest(`/marketplace/orders/${o._id}/refund-sent`, { method: 'POST', body: { reference } }); onFlash('Recorded. The buyer is asked to confirm.', 'success'); onDone(); } catch (e) { onFlash(e.message); }
   }
   return (
     <div className="esc-box">
       <EscrowChip o={o} />
+      {o.direct && o.escrow.status === 'refund_due' && <>
+        <small className="esc-muted">{o.escrow.refundRef ? `Refund recorded (${o.escrow.refundRef}). Waiting for the buyer to confirm it.` : 'Send the money back to the buyer. The commission is credited once they confirm it.'}</small>
+        {!o.escrow.refundRef && <div className="esc-actions"><button type="button" className="btn btn-primary" onClick={refundSent}>I sent the refund</button></div>}
+      </>}
       {held && !digital && <div className="esc-actions"><button type="button" className="btn btn-primary" onClick={deliver}>Delivered (enter buyer's code)</button></div>}
-      {held && <small className="esc-muted">{digital ? 'Paid out 3 days after the buyer opens the file, or when they confirm.' : o.deliveredAt ? 'Marked delivered: paid out after 7 days if the buyer does not object.' : 'Ship only now. Paid out when you enter the buyer\'s code, the buyer confirms, or 7 days after delivery.'}</small>}
+      {held && o.direct && <small className="esc-muted">{digital ? 'The buyer can open the file now.' : 'You have been paid: send the item and enter the buyer\'s code when you hand it over.'}</small>}
+      {held && !o.direct && <small className="esc-muted">{digital ? 'Paid out 3 days after the buyer opens the file, or when they confirm.' : o.deliveredAt ? 'Marked delivered: paid out after 7 days if the buyer does not object.' : 'Ship only now. Paid out when you enter the buyer\'s code, the buyer confirms, or 7 days after delivery.'}</small>}
       <DisputeBox o={o} side="seller" onFlash={onFlash} onDone={onDone} />
     </div>
   );
@@ -155,12 +181,13 @@ export function AdminEscrowPanel({ onFlash, isSuperAdmin }) {
   function load() { apiRequest('/marketplace/admin/escrow').then(setD).catch((e) => { setD({ rows: [], totals: {} }); onFlash(e.message); }); }
   useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps
   async function decide(o, decision) {
-    const note = await showPrompt(decision === 'release' ? 'Why is the seller paid? Both sides see this.' : 'Why is the buyer refunded? Both sides see this.', { title: decision === 'release' ? 'Pay the seller' : 'Refund the buyer', placeholder: 'Reason', required: true });
+    const note = await showPrompt(decision === 'release' ? 'Why is the seller right? Both sides see this.' : 'Why is the buyer refunded? Both sides see this.', { title: decision === 'release' ? (o.direct ? 'Seller is right' : 'Pay the seller') : 'Refund the buyer', placeholder: 'Reason', required: true });
     if (!note) return;
     try { await apiRequest(`/marketplace/admin/orders/${o._id}/dispute`, { method: 'PATCH', body: { decision, note } }); onFlash('Decision saved.', 'success'); load(); } catch (e) { onFlash(e.message); }
   }
   async function refunded(o) {
-    const reference = await showPrompt(`Send ${o.currency} ${(o.totalPrice + (o.escrow.fee || 0)).toLocaleString()} to ${o.buyer?.fullName} (${o.buyer?.phone || o.buyer?.email}), then enter the transaction ID.`, { title: 'Record refund', placeholder: 'Transaction ID', required: true });
+    const amount = `${o.currency} ${(o.totalPrice + (o.escrow.fee || 0)).toLocaleString()}`;
+    const reference = await showPrompt(o.direct ? `The buyer paid the seller directly, so ${o.seller?.fullName} (${o.seller?.phone || o.seller?.email}) must send ${amount} back. Record it only after you have checked that it was sent.` : `Send ${amount} to ${o.buyer?.fullName} (${o.buyer?.phone || o.buyer?.email}), then enter the transaction ID.`, { title: 'Record refund', placeholder: 'Transaction ID', required: true });
     if (!reference) return;
     try { await apiRequest(`/marketplace/admin/orders/${o._id}/refunded`, { method: 'PATCH', body: { reference } }); onFlash('Refund recorded.', 'success'); load(); } catch (e) { onFlash(e.message); }
   }
@@ -175,10 +202,10 @@ export function AdminEscrowPanel({ onFlash, isSuperAdmin }) {
           {rows.map((o) => (
             <article key={o._id} className="card esc-admin-card">
               <div className="esc-admin-top"><strong>{o.product?.title} · {o.currency} {o.totalPrice.toLocaleString()}</strong><EscrowChip o={o} /></div>
-              <small className="esc-muted">Order {String(o._id).slice(-8).toUpperCase()} · buyer {o.buyer?.fullName} ({o.buyer?.phone || o.buyer?.email}) · seller {o.seller?.fullName} ({o.seller?.phone || o.seller?.email}) · paid {new Date(o.escrow.heldAt).toLocaleDateString()}{o.deliveredAt ? ` · delivered ${new Date(o.deliveredAt).toLocaleDateString()}` : ''}{o.accessLog?.length ? ` · file opened ${o.accessLog.length}×` : ''}</small>
+              <small className="esc-muted">Order {String(o._id).slice(-8).toUpperCase()} · buyer {o.buyer?.fullName} ({o.buyer?.phone || o.buyer?.email}) · seller {o.seller?.fullName} ({o.seller?.phone || o.seller?.email}) · paid {o.direct ? 'to the seller ' : ''}{new Date(o.escrow.heldAt).toLocaleDateString()}{o.deliveredAt ? ` · delivered ${new Date(o.deliveredAt).toLocaleDateString()}` : ''}{o.accessLog?.length ? ` · file opened ${o.accessLog.length}×` : ''}</small>
               <DisputeBox o={o} side="admin" onFlash={onFlash} onDone={load} />
               <div className="esc-actions">
-                {o.escrow.status === 'disputed' && isSuperAdmin !== false && <><button type="button" className="btn btn-primary" onClick={() => decide(o, 'release')}>Pay the seller</button><button type="button" className="btn staff-remove" onClick={() => decide(o, 'refund')}>Refund the buyer</button></>}
+                {o.escrow.status === 'disputed' && isSuperAdmin !== false && <><button type="button" className="btn btn-primary" onClick={() => decide(o, 'release')}>{o.direct ? 'Seller is right' : 'Pay the seller'}</button><button type="button" className="btn staff-remove" onClick={() => decide(o, 'refund')}>Refund the buyer</button></>}
                 {o.escrow.status === 'refund_due' && <button type="button" className="btn btn-primary" onClick={() => refunded(o)}>Record refund sent</button>}
               </div>
             </article>
@@ -264,7 +291,7 @@ export function ShippingFields({ value, onChange }) {
 }
 
 // ---------------------------------------------------------------- tracking
-const STEP = { dispute: 'Dispute', pending: 'Order placed', paid: 'Payment confirmed (held by CareerZ)', confirmed: 'Seller confirmed', processing: 'Being packed', shipped: 'Shipped', delivered: 'Delivered', completed: 'Completed', cancelled: 'Cancelled', refunded: 'Refunded' };
+const STEP = { dispute: 'Dispute', pending: 'Order placed', paid: 'Payment confirmed', refund_sent: 'Refund sent by the seller', confirmed: 'Seller confirmed', processing: 'Being packed', shipped: 'Shipped', delivered: 'Delivered', completed: 'Completed', cancelled: 'Cancelled', refunded: 'Refunded' };
 export function OrderTracking({ o }) {
   const steps = o.timeline || [];
   if (!steps.length && !o.shipment?.courier) return null;
@@ -365,7 +392,7 @@ export function BuyerOrderCard({ o, onFlash, onDone, PayButton }) {
     try { await apiRequest(path, { method, body }); onFlash(done, 'success'); setQty(null); setShip(null); onDone(); } catch (e) { onFlash(e.message); } finally { setBusy(false); }
   }
   async function cancel() {
-    const reason = await showPrompt(o.paymentStatus === 'paid' ? 'Cancel this order? CareerZ refunds your payment. Tell the seller why (optional).' : 'Cancel this order? Tell the seller why (optional).', { title: 'Cancel order', placeholder: 'Reason', confirmLabel: 'Cancel order', danger: true });
+    const reason = await showPrompt(o.paymentStatus === 'paid' ? `Cancel this order? ${o.direct ? 'The seller' : 'CareerZ'} refunds your payment. Tell the seller why (optional).` : 'Cancel this order? Tell the seller why (optional).', { title: 'Cancel order', placeholder: 'Reason', confirmLabel: 'Cancel order', danger: true });
     if (reason === null) return;
     call(`/marketplace/orders/${o._id}/cancel`, 'POST', { reason }, 'Order cancelled. The seller has been told.');
   }
@@ -409,7 +436,7 @@ export function SellerOrderCard({ o, onFlash, onDone }) {
   const paid = o.paymentStatus === 'paid';
   const lastNote = (o.timeline || []).filter((t) => t.status === 'cancelled').at(-1)?.note;
   async function move(status, extra = {}) {
-    if (status === 'cancelled' && !(await showConfirm(paid ? 'Cancel this paid order? CareerZ refunds the buyer and you are not paid.' : 'Cancel this order?', { title: 'Cancel order', confirmLabel: 'Cancel order', danger: true }))) return;
+    if (status === 'cancelled' && !(await showConfirm(paid ? (o.direct ? 'Cancel this paid order? You must send the money back to the buyer.' : 'Cancel this paid order? CareerZ refunds the buyer and you are not paid.') : 'Cancel this order?', { title: 'Cancel order', confirmLabel: 'Cancel order', danger: true }))) return;
     setBusy(true);
     try { await apiRequest(`/marketplace/orders/${o._id}/status`, { method: 'PATCH', body: { status, ...extra } }); onFlash('Order updated. The buyer has been told.', 'success'); setShip(null); onDone(); }
     catch (e) { onFlash(e.message); } finally { setBusy(false); }
@@ -434,7 +461,7 @@ export function SellerOrderCard({ o, onFlash, onDone }) {
           {o.note && <span className="esc-muted">Buyer's note: {o.note}</span>}
         </div>
       )}
-      {!paid && !['cancelled', 'refunded'].includes(o.status) && <p className="esc-muted" style={{ margin: 0 }}>Do not send anything yet: wait until CareerZ confirms the buyer's payment.</p>}
+      {!paid && !['cancelled', 'refunded'].includes(o.status) && <p className="esc-muted" style={{ margin: 0 }}>{o.direct ? 'Do not send anything yet. When the buyer sends the money, check your account and press "Money received" under Payments sent to your account.' : 'Do not send anything yet: wait until CareerZ confirms the buyer\'s payment.'}</p>}
       {o.cancellationRequested && <div className="esc-dispute open"><strong>The buyer asked to cancel</strong>{o.cancellationReason && <p>{o.cancellationReason}</p>}<div className="esc-actions"><button type="button" className="btn btn-primary" onClick={() => answer('cancellation', true)}>Agree and cancel</button><button type="button" className="btn" onClick={() => answer('cancellation', false)}>Decline</button></div></div>}
       {o.refundRequested && <div className="esc-dispute open"><strong>The buyer asked for a refund/return</strong>{o.refundReason && <p>{o.refundReason}</p>}<div className="esc-actions"><button type="button" className="btn btn-primary" onClick={() => answer('refund', true)}>Approve</button><button type="button" className="btn" onClick={() => answer('refund', false)}>Decline</button></div></div>}
       <OrderTracking o={o} />
@@ -460,6 +487,8 @@ export function SellerOrdersBoard({ onFlash }) {
   const [orders, setOrders] = useState(null), [f, setF] = useState('todo');
   function load() { apiRequest('/marketplace/orders/selling').then(setOrders).catch((e) => { setOrders([]); onFlash(e.message); }); }
   useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // A confirmed payment ("Money received") changes the order too.
+  useEffect(() => { window.addEventListener('careerz:billing-changed', load); return () => window.removeEventListener('careerz:billing-changed', load); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const matchKey = (o, k) => k === 'all' || (k === 'todo' ? ['pending', 'confirmed', 'processing'].includes(o.status) || o.cancellationRequested || o.refundRequested || o.dispute?.open
     : k === 'shipped' ? ['shipped', 'delivered'].includes(o.status) : k === 'done' ? o.status === 'completed' : ['cancelled', 'refunded'].includes(o.status));
   function csv() {

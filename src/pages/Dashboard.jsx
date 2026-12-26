@@ -82,6 +82,7 @@ import ResourceLibrary from '../components/dashboard/ResourceLibrary';
 import SubtitleManager from '../components/dashboard/SubtitleManager';
 import { startJazzCashCheckout, getJazzCashConfig, jazzCashResultMessage, startSafepayCheckout, getSafepayConfig, startPreferredCheckout, safepayResultMessage } from '../utils/jazzcashCheckout';
 import { ManualPayButton, AdminManualPayments, PlatformAccountForm, ReceivingAccount, PayoutAccountReminder, IncomingManualPayments } from '../components/payments/ManualPay';
+import { BillingBanner } from '../components/billing/Billing';
 import { MyFundingRequests, AdminFundingReview, FundingDocumentLinks } from '../components/donors/FundingRequests';
 import { ScholarshipDocumentsPicker, ScholarshipApplyButton, ApplicationDetails } from '../components/donors/ScholarshipApply';
 import { DonorForecastCard, DonorImpactCard, RankScholarshipApplicants, AdminDonorsPanel as DonorManagementPanel } from '../components/donors/DonorMaster';
@@ -108,7 +109,6 @@ import { EmployerDashboardFull, EmployerAnalyticsPanel, EmployerReviewsPanel, Em
 import { EmployerEmailField, EmployerAgentRequests, EmployerConsentBadge, ImproveDescriptionButton, RankApplicantsButton, AdminAgentsPanel, MarketTrendsCard } from '../components/agents/AgentMaster';
 import { usePaymentRecovery } from '../hooks/usePaymentRecovery';
 import { isPlatformUploadAvailable, uploadToPlatformStorage } from '../utils/platformUpload';
-import AppDialogHost from '../components/AppDialogHost';
 import { passwordError } from '../utils/passwordPolicy';
 import { CvVersions, CvAutofillButton, CareerRoadmapPanel, MyInternshipCertificates, IssueInternshipCertificate, InstitutionInternshipCertificate } from '../components/dashboard/CareerTools';
 import { showConfirm, showPrompt } from '../utils/appDialog';
@@ -767,11 +767,14 @@ export default function Dashboard() {
     const tabs = tab ? (TAB_ALIASES[tab] || [tab]) : [];
     const order = [ws, ...available].filter((k, i, a) => k && available.includes(k) && a.indexOf(k) === i);
     for (const k of order) { const hit = tabs.find((x) => WORKSPACES[k].nav.some((n) => n.key === x)); if (hit) return { ws: k, tab: hit }; }
+    // Teachers and institutes open their wallet from the header, not the menu; links must reach it too.
+    const headerWallet = (k) => tabs.includes('wallet') && (k === 'teacher' || k === 'institution');
+    if (!ws) { const k = available.find(headerWallet); if (k) return { ws: k, tab: 'wallet' }; }
     // A shared page reached by a link with no workspace named: it opens in the first workspace.
     if (!ws && tabs.some((x) => EXTRA_TABS.includes(x)) && available[0]) return { ws: available[0], tab: tabs.find((x) => EXTRA_TABS.includes(x)) };
     if (!ws || !available.includes(ws)) return null;
     // Tabs outside the main menu: shared pages, and the institute staff's own menus.
-    const extra = tabs.find((x) => EXTRA_TABS.includes(x) || (ws === 'institution' && [REPRESENTATIVE_WORKSPACE, WARDEN_WORKSPACE, DRIVER_WORKSPACE].some((w) => w.nav.some((n) => n.key === x))));
+    const extra = tabs.find((x) => EXTRA_TABS.includes(x) || (x === 'wallet' && headerWallet(ws)) || (ws === 'institution' && [REPRESENTATIVE_WORKSPACE, WARDEN_WORKSPACE, DRIVER_WORKSPACE].some((w) => w.nav.some((n) => n.key === x))));
     return { ws, tab: extra || null };
   };
   const linkTarget = resolveTarget(deepLink.get('ws') || location.state?.workspace, deepLink.get('tab') || location.state?.tab);
@@ -812,6 +815,12 @@ export default function Dashboard() {
   // ID" box — the actual gap being fixed here.
   const [pendingMessageUser, setPendingMessageUser] = useState(null);
   function openMessageWith(u) { setPendingMessageUser(u); setActiveTab('messages'); }
+  // "Message on CareerZ" in an account's details (admin).
+  useEffect(() => {
+    const open = (e) => openMessageWith(e.detail);
+    window.addEventListener('careerz:message-user', open);
+    return () => window.removeEventListener('careerz:message-user', open);
+  });
 
   useEffect(() => {
     if (!available.includes(activeWorkspace)) {
@@ -928,9 +937,11 @@ export default function Dashboard() {
 
       {/* Paid people (institute, teacher, seller, agent) are warned until they add the account buyers pay into. */}
       {activeWorkspace !== 'admin' && (() => {
-        const walletTab = ws.nav.some((n) => n.key === 'sellerWallet') ? 'sellerWallet' : ws.nav.some((n) => n.key === 'wallet') ? 'wallet' : null;
+        const walletTab = ws.nav.some((n) => n.key === 'sellerWallet') ? 'sellerWallet' : ws.nav.some((n) => n.key === 'wallet') || activeWorkspace === 'institution' ? 'wallet' : null;
         return walletTab && <PayoutAccountReminder onAdd={() => { setActiveTab(walletTab); setTimeout(() => { const el = document.getElementById('receiving-account'); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.querySelector('button')?.click(); }, 500); }} />;
       })()}
+
+      {['institution', 'teacher', 'employer', 'marketplace_seller', 'student'].includes(activeWorkspace) && <BillingBanner onOpen={() => { setActiveTab(activeWorkspace === 'marketplace_seller' ? 'sellerWallet' : 'wallet'); setTimeout(() => document.getElementById('careerz-billing')?.scrollIntoView({ behavior: 'smooth' }), 600); }} />}
 
       <div className={`workspace-content${activeWorkspace === 'student' ? ' student-page-content institution-ui student-redesign' : ''}`} data-page={activeTab} key={`${activeWorkspace}-${activeTab}`}>
         {['summary', 'overview'].includes(activeTab) && activeWorkspace !== 'admin' && <AdSlot placement="dashboard" />}
@@ -960,7 +971,6 @@ export default function Dashboard() {
           </>
         )}
       </div>
-      <AppDialogHost />
     </DashboardLayout>
   );
 }

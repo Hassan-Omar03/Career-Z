@@ -235,13 +235,16 @@ export function ProductDetail() {
   const state = useDetail('marketplace', id);
   const [order, setOrder] = useState({ quantity: 1, note: '' }), [placed, setPlaced] = useState(null);
   const [shipping, setShipping] = useSavedShipping(Boolean(session.getAccessToken()));
+  // Monthly billing on: the buyer pays the seller; off: CareerZ holds the payment.
+  const [direct, setDirect] = useState(false);
+  useEffect(() => { apiRequest('/billing/mode', { auth: false }).then((m) => setDirect(Boolean(m?.direct))).catch(() => {}); }, []);
   return <DetailShell kind="marketplace" state={state}>{(p) => <article className="discover-detail">
     {p.images?.length > 0 && <div className="dp-gallery">{p.images.map((src) => <img key={src} src={src} alt="" loading="lazy" />)}</div>}
     <header><h1>{p.title}</h1><p className="dc-sub">{p.category}{p.seller ? ` · sold by ${p.seller.name}` : ''}</p></header>
     <Facts rows={[['Price', money(p.price, p.currency)], ['In stock', p.stock], ['Seller city', p.seller?.city], ['Listed', dateText(p.postedAt)]]} />
     {p.description && <section><h2>Description</h2><MarkdownText text={p.description} /></section>}
     {p.digital && <div className="dp-digital"><p><strong>Digital file (PDF, {p.digital.pages} page{p.digital.pages === 1 ? '' : 's'})</strong> · {p.digital.access === 'online' ? 'read online after purchase' : 'download after purchase'}. Your copy carries your name and purchase date.</p><a className="btn" href={`${API_BASE}/marketplace/products/${p._id}/preview`} target="_blank" rel="noreferrer">See a free preview (first 3 pages)</a></div>}
-    <p className="dp-note">Safe buying: you pay CareerZ, and the seller is paid only after you receive the item (or open the file). Something wrong? Open a dispute from My orders.</p>
+    <p className="dp-note">{direct ? 'You pay the seller\'s bank or wallet account directly and upload the receipt. Something wrong? Open a dispute from My orders.' : 'Safe buying: you pay CareerZ, and the seller is paid only after you receive the item (or open the file). Something wrong? Open a dispute from My orders.'}</p>
     {p.sellerId && <section><h2>About the seller</h2><SellerTrustCard sellerId={p.sellerId} /></section>}
     <ProductReviews productId={p._id} />
     <ActionPanel kind="marketplace" item={p} autoOpen={params.get('action') === 'order'} actionLabel="Order this item" signupType="student"
@@ -250,7 +253,7 @@ export function ProductDetail() {
       {!(p.digital || ['courses', 'services', 'notes'].includes(p.category)) && <ShippingFields value={shipping} onChange={setShipping} />}
       <label>Note to seller (optional)<input className="form-input" value={order.note} onChange={(e) => setOrder({ ...order, note: e.target.value })} /></label>
     </ActionPanel>
-    {placed && <div className="dp-action"><strong>Pay for your order</strong><p>{placed.currency} {Number(placed.totalPrice).toLocaleString()} by bank transfer. The seller sends the item once CareerZ confirms your payment.</p><ManualPayButton kind="marketplace_order" id={placed._id} label="Pay by bank transfer" onFlash={(m) => window.alert(m)} onDone={() => {}} /></div>}
+    {placed && <div className="dp-action"><strong>Pay for your order</strong><p>{placed.currency} {Number(placed.totalPrice).toLocaleString()} by bank transfer. The seller sends the item once {direct ? 'they confirm the money arrived' : 'CareerZ confirms your payment'}.</p><ManualPayButton kind="marketplace_order" id={placed._id} label="Pay by bank transfer" onFlash={(m) => window.alert(m)} onDone={() => {}} /></div>}
   </article>}</DetailShell>;
 }
 

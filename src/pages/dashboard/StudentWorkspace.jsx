@@ -19,7 +19,8 @@ import { PDF_COLORS, addPdfFooter, createBrandedPdf, drawPdfSummary, drawPdfTabl
 import { isPlatformUploadAvailable, uploadToPlatformStorage } from '../../utils/platformUpload';
 import { useRealtime } from '../../context/RealtimeContext';
 import SavedForm from '../../components/shared/SavedForm';
-import { ManualPayButton, ReceivingAccount } from '../../components/payments/ManualPay';
+import { ManualPayButton, ReceivingAccount, IncomingManualPayments } from '../../components/payments/ManualPay';
+import { BillingPanel } from '../../components/billing/Billing';
 import { BuyerOrdersList, SellerReportPanel } from '../../components/marketplace/Escrow';
 import { MiniCalendar, ProfileCompletion, QuickActions, RecentActivity, RecommendedGrid, WalletCard } from '../../components/dashboard/DashboardWidgets';
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
@@ -1871,9 +1872,9 @@ function MarketplacePanel({ onFlash, user }) {
       {sub === 'browse' && <MarketplaceBrowsePanel onFlash={onFlash} />}
       {sub === 'orders' && <MyOrdersPanel onFlash={onFlash} />}
       {sub === 'listings' && <MyListingsPanel onFlash={onFlash} />}
-      {sub === 'selling' && <SellerOrdersPanel onFlash={onFlash} />}
+      {sub === 'selling' && <><IncomingManualPayments onFlash={onFlash} /><SellerOrdersPanel onFlash={onFlash} /></>}
       {sub === 'sell' && <><p className="text-sm" style={{ color: 'var(--ink-soft)', margin: '0 0 12px' }}>Sell your books, notes, uniforms or anything useful. CareerZ checks each listing before it goes live, and buyers pay you by bank transfer into your account below.</p><AddListingPanel onFlash={onFlash} /></>}
-      {sub === 'earnings' && <><ReceivingAccount onFlash={onFlash} /><SellerWalletPanel onFlash={onFlash} /></>}
+      {sub === 'earnings' && <><ReceivingAccount onFlash={onFlash} /><IncomingManualPayments onFlash={onFlash} /><BillingPanel onFlash={onFlash} /><SellerWalletPanel onFlash={onFlash} /></>}
       {sub === 'report' && <SellerReportPanel onFlash={onFlash} />}
       {isSeller && ['sell', 'listings', 'selling', 'report'].includes(sub) && <ReceivingAccount onFlash={onFlash} onlyIfNeeded />}
     </div>

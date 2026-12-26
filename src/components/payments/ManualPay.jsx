@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { apiRequest } from '../../api/client';
 import { openPrivateFile, readAsDataUrl } from '../recruitment/files';
 import { showConfirm, showPrompt } from '../../utils/appDialog';
+import { AccountDetailsButton } from '../billing/AccountDetails';
 
 // Manual payments: the buyer pays CareerZ's service fee to the CareerZ account (QR), then the
 // price straight to the seller's account, and uploads both receipts. CareerZ's finance team
@@ -13,7 +14,9 @@ const today = () => new Date().toISOString().slice(0, 10);
 const MAX = 2 * 1024 * 1024;
 const box = { padding: 12, background: 'var(--sand)', borderRadius: 10, display: 'grid', gap: 8 };
 const STATUS_LABEL = { commission_submitted: 'Service fee sent, CareerZ is checking', commission_verified: 'Service fee confirmed: pay the seller now', submitted: 'Being checked by CareerZ', approved: 'Verified' };
-const KIND_LABEL = { fee: 'Fee', course: 'Course', tutoring: 'Tuition', marketplace_order: 'Order', donation: 'Donation', featured_job: 'Featured job', subscription: 'Plan', wallet_topup: 'Wallet top-up', ad_free: 'Ad-free dashboards' };
+const KIND_LABEL = { fee: 'Fee', course: 'Course', tutoring: 'Tuition', marketplace_order: 'Order', donation: 'Donation', featured_job: 'Featured job', subscription: 'Plan', wallet_topup: 'Wallet top-up', ad_free: 'Ad-free dashboards', commission_statement: 'CareerZ statement' };
+// Monthly billing: the money goes only to the receiver, who confirms it.
+const statusLabel = (m) => (m.direct && m.status === 'submitted' ? 'Waiting for the receiver to confirm' : STATUS_LABEL[m.status]);
 
 function Account({ a }) {
   return (
@@ -70,7 +73,7 @@ export function ManualPayButton({ kind, id = '', query = {}, onFlash, onDone, la
       if (payCommission) body.commission = await asLeg(legC, q.commission);
       if (paySeller) body.seller = await asLeg(legS, q.sellerAmount);
       await apiRequest(`/manual-payments/${kind}/${id}`, { method: 'POST', body });
-      onFlash?.(payCommission && q.seller ? 'Service fee receipt sent. Once CareerZ confirms it, you will be told to pay the seller.' : 'Receipt sent. CareerZ will check it and confirm; you will get a notification.', 'success');
+      onFlash?.(q.direct ? `Receipt sent. ${q.seller?.name} will confirm it arrived; you will get a notification.` : payCommission && q.seller ? 'Service fee receipt sent. Once CareerZ confirms it, you will be told to pay the seller.' : 'Receipt sent. CareerZ will check it and confirm; you will get a notification.', 'success');
       setOpen(false);
       onDone?.();
     } catch (err) { onFlash?.(err.message); } finally { setBusy(false); }
@@ -98,7 +101,8 @@ export function ManualPayButton({ kind, id = '', query = {}, onFlash, onDone, la
                 <p className="text-sm" style={{ margin: '4px 0 0', color: 'var(--ink-soft)' }}>Total: <strong style={{ color: 'var(--ink)' }}>{money(q.currency, q.total)}</strong>{q.seller && q.commission > 0 ? ` (${money(q.currency, q.commission)} CareerZ service fee + ${money(q.currency, q.sellerAmount)} to ${q.seller.name})` : ''}. Send from your own bank or wallet app, then add the transaction ID and receipt.</p>
               </div>
               {q.stage === 'waiting' && <p className="admin-notice" style={{ margin: 0 }}>CareerZ is checking your service fee payment. As soon as it is confirmed you will get a notification, and then you can pay {q.seller?.name}.</p>}
-              {q.stage === 'checking' && <p className="admin-notice" style={{ margin: 0 }}>Your receipts were sent. CareerZ is checking them; you will get a notification.</p>}
+              {q.stage === 'checking' && <p className="admin-notice" style={{ margin: 0 }}>{q.direct ? `Your receipt was sent. Waiting for ${q.seller?.name} to confirm it arrived; you will get a notification.` : 'Your receipts were sent. CareerZ is checking them; you will get a notification.'}</p>}
+              {q.yourCommission > 0 && <p className="text-xs" style={{ margin: 0, color: 'var(--ink-soft)' }}>CareerZ commission of {money(q.currency, q.yourCommission)} is not paid now: it goes on your monthly statement.</p>}
               {(payCommission || paySeller || q.stage === 'waiting') && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12, alignItems: 'start' }}>
                 {q.commission > 0 && <div style={box}>
                   <span className="text-sm"><strong>{q.seller ? 'Step 1: CareerZ service fee' : 'Pay CareerZ'}: {money(q.currency, q.commission)}</strong></span>
@@ -142,7 +146,7 @@ export function MyManualPayments({ onFlash }) {
       {rows.map((m) => (
         <div key={m._id} className="text-xs" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'space-between', borderTop: '1px solid var(--sand-line)', paddingTop: 6 }}>
           <span>{m.title} · {money(m.currency, m.commission + m.sellerAmount)} · {m.number}</span>
-          <span style={{ color: m.status === 'approved' ? 'var(--emerald)' : m.status === 'rejected' ? 'var(--rose)' : 'var(--gold)' }}>{m.status === 'rejected' ? `Rejected: ${m.review?.note || ''}` : STATUS_LABEL[m.status]}</span>
+          <span style={{ color: m.status === 'approved' ? 'var(--emerald)' : m.status === 'rejected' ? 'var(--rose)' : 'var(--gold)' }}>{m.status === 'rejected' ? `Rejected: ${m.review?.note || ''}` : statusLabel(m)}</span>
         </div>
       ))}
     </div>
@@ -213,7 +217,8 @@ export function IncomingManualPayments({ onFlash, exclude = [] }) {
   async function answer(m, received) {
     const note = received ? '' : await showPrompt('What did you find? (CareerZ will call both sides)', { title: 'Money not received', required: true });
     if (!received && !note) return;
-    try { await apiRequest(`/manual-payments/${m._id}/confirm`, { method: 'PATCH', body: { received, note } }); onFlash?.('Thank you. CareerZ was told.', 'success'); load(); } catch (e) { onFlash?.(e.message); }
+    if (received && m.direct && !(await showConfirm(`Confirm only after you see ${money(m.currency, m.sellerAmount)} in your own account. The buyer gets access at once.`, { confirmLabel: 'Money received' }))) return;
+    try { await apiRequest(`/manual-payments/${m._id}/confirm`, { method: 'PATCH', body: { received, note } }); onFlash?.(received && m.direct ? 'Payment completed.' : 'Thank you. CareerZ was told.', 'success'); load(); window.dispatchEvent(new Event('careerz:billing-changed')); } catch (e) { onFlash?.(e.message); }
   }
   return (
     <div style={{ display: 'grid', gap: 6, marginTop: 12 }}>
@@ -228,7 +233,7 @@ export function IncomingManualPayments({ onFlash, exclude = [] }) {
               <button type="button" className="btn" style={{ padding: '2px 8px', fontSize: '0.72rem' }} onClick={() => answer(m, false)}>Not received</button>
             </>}
             {m.recipientConfirmation?.received != null && <span>{m.recipientConfirmation.received ? 'You confirmed it arrived.' : 'You said it did not arrive.'}</span>}
-            <span style={{ color: 'var(--ink-soft)' }}>{m.status === 'submitted' ? 'CareerZ is checking' : m.status}</span>
+            <span style={{ color: 'var(--ink-soft)' }}>{m.status !== 'submitted' ? m.status : m.direct && m.recipientConfirmation?.received == null ? 'Confirm it to complete the payment' : 'CareerZ is checking'}</span>
           </div>
         </div>
       ))}
@@ -300,7 +305,7 @@ export function AdminManualPayments({ onFlash, isSuperAdmin }) {
   return (
     <div className="card" style={{ padding: 20, marginBottom: 16 }}>
       <h4 className="font-semibold mb-2">Bank transfer payments</h4>
-      <nav className="cz-tabbar" style={{ marginBottom: 10 }}>{[['submitted', 'To check'], ['commission_verified', 'Waiting for buyer to pay seller'], ['approved', 'Approved'], ['rejected', 'Rejected']].map(([k, l]) => <button key={k} type="button" className={`cz-tab${status === k ? ' active' : ''}`} onClick={() => setStatus(k)}>{l}</button>)}</nav>
+      <nav className="cz-tabbar" style={{ marginBottom: 10 }}>{[['submitted', 'To check'], ['waiting_receiver', 'Waiting for receiver'], ['commission_verified', 'Waiting for buyer to pay seller'], ['approved', 'Approved'], ['rejected', 'Rejected']].map(([k, l]) => <button key={k} type="button" className={`cz-tab${status === k ? ' active' : ''}`} onClick={() => setStatus(k)}>{l}</button>)}</nav>
       {rows === null && <p role="status" className="text-sm">Loading…</p>}
       {rows?.length === 0 && <p className="admin-notice">Nothing here.</p>}
       <div style={{ display: 'grid', gap: 10 }}>
@@ -311,7 +316,7 @@ export function AdminManualPayments({ onFlash, isSuperAdmin }) {
             {(m.recipient || m.recipientSnapshot) && <>{person(m.recipientSnapshot, m.recipient, 'Paid to')}<span className="text-xs">Their account: {m.recipientSnapshot?.account?.accountTitle} · {m.recipientSnapshot?.account?.bankName} {m.recipientSnapshot?.account?.accountNumber}</span></>}
             {legView(m, 'commission', m.recipient ? `CareerZ service fee (${m.commissionRate}%)` : 'Paid to CareerZ')}
             {legView(m, 'seller', 'Paid to the seller')}
-            <span className="text-xs"><strong>Status:</strong> {m.status === 'rejected' ? 'Rejected' : STATUS_LABEL[m.status]}</span>
+            <span className="text-xs"><strong>Status:</strong> {m.status === 'rejected' ? 'Rejected' : statusLabel(m)}</span>
             {m.recipient && m.sellerLeg && <span className="text-xs">Seller says: {m.recipientConfirmation?.received == null ? 'not answered yet' : m.recipientConfirmation.received ? 'money received ✓' : `NOT received — ${m.recipientConfirmation.note || ''}`}</span>}
             {m.review?.note && <span className="text-xs">Note: {m.review.note}</span>}
             <div className="flex gap-2 flex-wrap">
@@ -319,6 +324,8 @@ export function AdminManualPayments({ onFlash, isSuperAdmin }) {
                 <button type="button" className="btn btn-primary" disabled={busy === m._id} onClick={() => decide(m, 'approve')}>{m.status === 'commission_submitted' ? 'Service fee received' : 'Approve'}</button>
                 <button type="button" className="btn" disabled={busy === m._id} onClick={() => decide(m, 'reject')}>Reject</button>
               </>}
+              <AccountDetailsButton id={m.payer?._id} onFlash={onFlash} label="Buyer details / warn" />
+              <AccountDetailsButton id={m.recipient?._id} onFlash={onFlash} label="Seller details / warn" />
               {isSuperAdmin && m.payer?.status === 'active' && <button type="button" className="btn" onClick={() => suspend(m.payer, 'buyer')}>Suspend buyer</button>}
               {isSuperAdmin && m.recipient?.status === 'active' && <button type="button" className="btn" onClick={() => suspend(m.recipient, 'seller')}>Suspend seller</button>}
             </div>

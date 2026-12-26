@@ -869,6 +869,9 @@ function InstitutionFeesPanel({ onFlash }) {
   }
 
   const [payVia, setPayVia] = useState({});
+  // Monthly billing: the institute records counter money itself and it is counted on its statement.
+  const [billingOn, setBillingOn] = useState(false);
+  useEffect(() => { apiRequest('/billing/me').then((d) => setBillingOn(d.enabled)).catch(() => {}); }, []);
 
   async function markPaid(feeId) {
     const method = payVia[feeId] || 'Cash';
@@ -1042,7 +1045,10 @@ function InstitutionFeesPanel({ onFlash }) {
           ) : '—',
           !['paid', 'refunded', 'waived', 'cancelled'].includes(f.status) ? (
             <div className="flex gap-2 items-center flex-wrap">
-              <span className="text-xs" style={{ color: 'var(--ink-soft)' }}>Paid through CareerZ (bank transfer + receipts)</span>
+              {billingOn ? <>
+                <select className="form-select" aria-label="How the money was received" style={{ width: 'auto', fontSize: '0.75rem' }} value={payVia[f._id] || 'Cash'} onChange={(e) => setPayVia({ ...payVia, [f._id]: e.target.value })}><option>Cash</option><option>Bank Transfer</option><option>Mobile Wallet</option></select>
+                <button className="btn btn-primary" style={{ padding: '5px 12px', fontSize: '0.78rem' }} onClick={() => markPaid(f._id)}>Mark received</button>
+              </> : <span className="text-xs" style={{ color: 'var(--ink-soft)' }}>Paid through CareerZ (bank transfer + receipts)</span>}
               <button className="btn" style={{ padding: '5px 12px', fontSize: '0.78rem' }} onClick={() => remind(f._id)}>Remind</button>
               <button className="btn" style={{ padding: '5px 12px', fontSize: '0.78rem' }} onClick={() => grantDiscount(f._id)}>Discount</button>
               <button className="btn" style={{ padding: '5px 12px', fontSize: '0.78rem' }} onClick={() => waive(f._id)}>Waive</button>

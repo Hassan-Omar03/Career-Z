@@ -28,6 +28,7 @@ import BlogAdmin from '../../components/admin/BlogAdmin';
 import SavedForm from '../../components/shared/SavedForm';
 import { showConfirm, showPrompt } from '../../utils/appDialog';
 import { AdminManualPayments, PlatformAccountForm } from '../../components/payments/ManualPay';
+import { AdminBilling } from '../../components/billing/Billing';
 import SiteAssistantSettings from '../../components/admin/SiteAssistantSettings';
 import { AI_PURPOSES, AiSettingsPanel, ComingSoon, CustomSelect, ProfilePanel, SummaryRow, Table, Tag } from '../Dashboard';
 
@@ -586,6 +587,7 @@ function AdminFinancePanel({ onFlash, isSuperAdmin }) {
 
       {isSuperAdmin && <PlatformAccountForm onFlash={onFlash} />}
       <AdminManualPayments onFlash={onFlash} isSuperAdmin={isSuperAdmin} />
+      <AdminBilling onFlash={onFlash} isSuperAdmin={isSuperAdmin} />
       <div className="card" style={{ padding: 20, marginBottom: 16 }}>
         <h4 className="font-semibold mb-3">Pending Wallet Withdrawals {withdrawals && withdrawals.length > 0 ? `(${withdrawals.length})` : ''}</h4>
         <Table

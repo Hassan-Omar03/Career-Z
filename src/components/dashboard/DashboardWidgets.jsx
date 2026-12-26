@@ -6,6 +6,7 @@ import {
 import { apiRequest } from '../../api/client';
 import { startJazzCashCheckout, getJazzCashConfig, startSafepayCheckout, getSafepayConfig } from '../../utils/jazzcashCheckout';
 import { ManualPayButton, MyManualPayments, ReceivingAccount, IncomingManualPayments } from '../payments/ManualPay';
+import { BillingPanel } from '../billing/Billing';
 
 // One id per money action; the server returns the first result if the same id comes again.
 const newRequestId = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`);
@@ -306,6 +307,7 @@ export function WalletCard({ onFlash }) {
         <MyManualPayments onFlash={onFlash} />
         <IncomingManualPayments onFlash={onFlash} />
         <ReceivingAccount onFlash={onFlash} onlyIfNeeded />
+        <BillingPanel onFlash={onFlash} />
       </div>
     </>
   );

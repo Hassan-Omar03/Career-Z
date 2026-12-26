@@ -21,4 +21,4 @@ export function notificationLink(n) {
 // Dashboard tabs that mean the same place in another workspace (an institute's jobs live under
 // "Jobs & Hiring", an employer's and an agent's under "Jobs").
 // A student's fees live under "Wallet".
-export const TAB_ALIASES = { jobs: ['jobs', 'jobsHiring'], jobsHiring: ['jobsHiring', 'jobs'], fees: ['fees', 'wallet'] };
+export const TAB_ALIASES = { jobs: ['jobs', 'jobsHiring'], jobsHiring: ['jobsHiring', 'jobs'], fees: ['fees', 'wallet'], wallet: ['wallet', 'sellerWallet'] };
