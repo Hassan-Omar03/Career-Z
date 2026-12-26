@@ -21,9 +21,9 @@
 .home-page .faq-item{opacity:1;transform:none}
 .home-page .faq-a:not([hidden]){max-height:none;overflow:visible}
 .home-page .faq-a[hidden]{display:none}
-.home-page .home-stat-link{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
-.home-page .home-stat-link .num{direction:ltr;unicode-bidi:isolate;float:none}
-.home-page .home-stat-link .label{position:static;float:none;width:100%;text-align:center}
+.home-page .home-stats-band .home-stat-link{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
+.home-page .home-stats-band .home-stat-link .num{direction:ltr;unicode-bidi:isolate;float:none}
+.home-page .home-stats-band .home-stat-link .label{position:static;float:none;width:100%;text-align:center}
 .public-menu{position:absolute;top:32px;left:0;z-index:100;background:var(--card,#fff);border:1px solid #dcd5c4;box-shadow:0 12px 32px #123d2d20;border-radius:14px;padding:12px;min-width:230px;display:grid;gap:4px}
 .public-menu a{display:block;padding:8px 10px;border-radius:8px;font-size:13px}
 .public-menu a:hover{background:#e6f1eb;color:#0b5743}
