@@ -6894,6 +6894,7 @@ function SettingsPanel({ user, onFlash, onChanged }) {
   const [form, setForm] = useState({ fullName: user?.fullName || '', phone: user?.phone || '', country: user?.country || '', language: user?.language || 'en', profilePhoto: user?.profilePhoto || '', companyName: user?.companyName || '', donorType: user?.donorType || '' });
   const [twoFactor, setTwoFactor] = useState(!!user?.twoFactorEnabled);
   const [savingTwoFactor, setSavingTwoFactor] = useState(false);
+  const [twoFactorPassword, setTwoFactorPassword] = useState('');
   const isDonor = user?.roles?.includes('donor');
   const isSeller = user?.roles?.includes('marketplace_seller');
   const showCompanyName = user?.roles?.includes('employer') || user?.roles?.includes('education_agent') || isSeller || (isDonor && form.donorType === 'organization');
@@ -6912,8 +6913,9 @@ function SettingsPanel({ user, onFlash, onChanged }) {
   async function toggleTwoFactor(next) {
     setSavingTwoFactor(true);
     try {
-      await apiRequest('/users/me', { method: 'PATCH', body: { twoFactorEnabled: next } });
+      await apiRequest('/users/me', { method: 'PATCH', body: { twoFactorEnabled: next, ...(next ? {} : { currentPassword: twoFactorPassword }) } });
       setTwoFactor(next);
+      setTwoFactorPassword('');
       onFlash(next ? 'Two-factor authentication enabled — you\'ll get an email code at every login.' : 'Two-factor authentication disabled.', 'success');
       onChanged?.(); return true;
     } catch (err) { onFlash(err.message); } finally { setSavingTwoFactor(false); }
@@ -6982,6 +6984,9 @@ function SettingsPanel({ user, onFlash, onChanged }) {
             <input type="checkbox" checked={twoFactor} disabled={savingTwoFactor} onChange={(e) => setTwoFactor(e.target.checked)} /><span aria-hidden="true" /><span>{twoFactor ? 'On' : 'Off'}</span>
           </label>
         </div>
+        {!twoFactor && user?.twoFactorEnabled && user?.twoFactorMethod !== 'totp' && (
+          <label className="institution-field"><span>Current password (needed to turn it off)</span><input className="form-input" type="password" autoComplete="current-password" required value={twoFactorPassword} onChange={(e) => setTwoFactorPassword(e.target.value)} /></label>
+        )}
       <button type="submit" className="btn btn-primary" disabled={savingTwoFactor}>Save security settings</button></SavedForm></section>
       <AuthenticatorApp user={user} onFlash={onFlash} onChanged={onChanged} />
     </div>

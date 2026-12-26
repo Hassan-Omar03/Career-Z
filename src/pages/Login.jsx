@@ -48,6 +48,7 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false);
   const [twoFactorEmail, setTwoFactorEmail] = useState(location.state?.socialTwoFactorEmail || null);
   const [twoFactorMethod, setTwoFactorMethod] = useState(location.state?.socialTwoFactorMethod || 'email');
+  const [twoFactorChallenge, setTwoFactorChallenge] = useState(location.state?.socialTwoFactorChallenge || '');
   const [twoFactorCode, setTwoFactorCode] = useState('');
 
   const [providers, setProviders] = useState([]);
@@ -85,6 +86,7 @@ export default function Login() {
       if (result.twoFactorRequired) {
         setTwoFactorEmail(result.email);
         setTwoFactorMethod(result.method || 'email');
+        setTwoFactorChallenge(result.challenge || '');
         setSubmitting(false);
         return;
       }
@@ -135,7 +137,7 @@ export default function Login() {
     setServerError('');
     setSubmitting(true);
     try {
-      const { user } = await verifyLogin2FA({ email: twoFactorEmail, code: twoFactorCode.trim() });
+      const { user } = await verifyLogin2FA({ email: twoFactorEmail, code: twoFactorCode.trim(), challenge: twoFactorChallenge });
       await completeLogin(user);
     } catch (err) {
       setServerError(err.message || 'Invalid or expired code.');

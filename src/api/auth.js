@@ -22,11 +22,11 @@ export async function login({ email, password }) {
   return data;
 }
 
-export async function verifyLogin2FA({ email, code }) {
+export async function verifyLogin2FA({ email, code, challenge }) {
   const data = await apiRequest('/auth/login/verify-2fa', {
     method: 'POST',
     auth: false,
-    body: { email, code }
+    body: { email, code, challenge }
   });
   session.set(data);
   return data;
