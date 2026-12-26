@@ -1,4 +1,5 @@
 // Agent workspace, moved out of Dashboard.jsx unchanged (master 17G.3: readable, maintainable code).
+import { BillingPanel } from '../../components/billing/Billing';
 import { MarketTrendsCard } from '../../components/agents/AgentMaster';
 import { VisaCases } from '../../components/visa/Visa';
 import AgentRecruitmentPanel from '../../components/recruitment/AgentRecruitmentPanel';
@@ -28,7 +29,7 @@ export function AgentWorkspace({ tab, user, onFlash, onChanged, onNavigate }) {
   if (tab === 'agentMessages') return <AgentMessagesPanel onFlash={onFlash} />;
   if (tab === 'agentNotifications') return <NotificationsPanel onFlash={onFlash} />;
   if (tab === 'commission') return <AgentCommissionPanel onFlash={onFlash} />;
-  if (tab === 'wallet') return <AgentWalletPanel onFlash={onFlash} />;
+  if (tab === 'wallet') return <><AgentWalletPanel onFlash={onFlash} /><BillingPanel onFlash={onFlash} /></>;
   if (tab === 'agentVerification') return <AgentVerificationPanel user={user} onFlash={onFlash} />;
   return <ComingSoon label={tab} />;
 }

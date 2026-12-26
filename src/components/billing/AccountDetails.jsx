@@ -22,7 +22,7 @@ function Dialog({ id, onClose, onFlash }) {
   useEffect(() => { load(); }, [load]);
   const a = d?.account;
   const owes = d ? list(d.owed) : '';
-  const draft = a ? `Assalam o alaikum ${a.fullName}, this is CareerZ. ${Object.keys(d.owed).length ? `Your unpaid commission is ${owes}. Please pay it from your Wallet on CareerZ.` : 'We need to talk to you about your CareerZ account.'}` : '';
+  const draft = a ? `Assalam o alaikum ${a.fullName}, this is CareerZ. ${Object.keys(d.owed).length ? `Your unpaid commission is ${owes}. Please pay it from your Wallet on CareerZ, otherwise your account will be closed.` : 'We need to talk to you about your CareerZ account.'}` : '';
 
   async function warn(e) {
     e.preventDefault();
@@ -68,12 +68,12 @@ function Dialog({ id, onClose, onFlash }) {
               <Row label="Joined">{day(a.createdAt)}</Row>
               <Row label="Bank / wallet">{acc?.accountNumber ? `${acc.bankName} · ${acc.accountTitle} · ${acc.accountNumber}${acc.iban ? ` · ${acc.iban}` : ''}` : 'not added'}</Row>
               {d.institutions.map((i) => <Row key={i._id} label="Institute">{[i.name, i.address, i.city, i.contactPhone, i.contactEmail].filter(Boolean).join(' · ')}</Row>)}
-              <Row label="Agreement">{d.agreement ? `signed “${d.agreement.signedName}” on ${day(d.agreement.signedAt)}` : 'not signed'}</Row>
+              {d.agreements.map((g) => <Row key={g.category} label="Agreement">{`${g.title}${g.custom ? ' (custom)' : ''}: ${g.signed ? `signed “${g.signedName}” on ${day(g.signedAt)}` : 'not signed'}`}</Row>)}
               <Row label="Unpaid statements">{owes}</Row>
               <Row label="Not billed yet">{list(d.notBilled)}</Row>
             </div>
             <form onSubmit={warn} style={{ display: 'grid', gap: 6 }}>
-              <label className="text-xs">Send a warning (notification, email and CareerZ message)<textarea className="form-input" rows={3} value={text} onChange={(e) => setText(e.target.value)} /></label>
+              <label className="text-xs">Send a warning (notification, email and CareerZ message). Only this person sees it.<textarea className="form-input" rows={3} value={text} onChange={(e) => setText(e.target.value)} /></label>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button type="submit" className="btn btn-primary" style={small} disabled={busy || text.trim().length < 10}>{busy ? 'Sending…' : 'Send warning'}</button>
                 <button type="button" className="btn" style={small} onClick={() => setText(draft)}>Use a ready text</button>

@@ -82,7 +82,7 @@ import ResourceLibrary from '../components/dashboard/ResourceLibrary';
 import SubtitleManager from '../components/dashboard/SubtitleManager';
 import { startJazzCashCheckout, getJazzCashConfig, jazzCashResultMessage, startSafepayCheckout, getSafepayConfig, startPreferredCheckout, safepayResultMessage } from '../utils/jazzcashCheckout';
 import { ManualPayButton, AdminManualPayments, PlatformAccountForm, ReceivingAccount, PayoutAccountReminder, IncomingManualPayments } from '../components/payments/ManualPay';
-import { BillingBanner } from '../components/billing/Billing';
+import { AgreementAttachment, BillingBanner } from '../components/billing/Billing';
 import { MyFundingRequests, AdminFundingReview, FundingDocumentLinks } from '../components/donors/FundingRequests';
 import { ScholarshipDocumentsPicker, ScholarshipApplyButton, ApplicationDetails } from '../components/donors/ScholarshipApply';
 import { DonorForecastCard, DonorImpactCard, RankScholarshipApplicants, AdminDonorsPanel as DonorManagementPanel } from '../components/donors/DonorMaster';
@@ -941,7 +941,7 @@ export default function Dashboard() {
         return walletTab && <PayoutAccountReminder onAdd={() => { setActiveTab(walletTab); setTimeout(() => { const el = document.getElementById('receiving-account'); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.querySelector('button')?.click(); }, 500); }} />;
       })()}
 
-      {['institution', 'teacher', 'employer', 'marketplace_seller', 'student'].includes(activeWorkspace) && <BillingBanner onOpen={() => { setActiveTab(activeWorkspace === 'marketplace_seller' ? 'sellerWallet' : 'wallet'); setTimeout(() => document.getElementById('careerz-billing')?.scrollIntoView({ behavior: 'smooth' }), 600); }} />}
+      {activeWorkspace !== 'admin' && <BillingBanner onOpen={() => { setActiveTab(activeWorkspace === 'marketplace_seller' ? 'sellerWallet' : 'wallet'); setTimeout(() => document.getElementById('careerz-billing')?.scrollIntoView({ behavior: 'smooth' }), 600); }} />}
 
       <div className={`workspace-content${activeWorkspace === 'student' ? ' student-page-content institution-ui student-redesign' : ''}`} data-page={activeTab} key={`${activeWorkspace}-${activeTab}`}>
         {['summary', 'overview'].includes(activeTab) && activeWorkspace !== 'admin' && <AdSlot placement="dashboard" />}
@@ -6479,7 +6479,7 @@ function MessagesPanel({ onFlash, user, restrictedStaffMessaging = false, initia
     e.preventDefault();
     const formEl = e.currentTarget; // captured now — after an await, the event's currentTarget is null
     const toId = activeUser?._id || newRecipientId.trim();
-    if (!toId || !text.trim()) return;
+    if (!toId || (!text.trim() && !attachment)) return;
     setSending(true);
     try {
       const attachments = [];
@@ -6633,7 +6633,7 @@ function MessagesPanel({ onFlash, user, restrictedStaffMessaging = false, initia
               return (
                 <div key={m._id} style={{ padding: '10px 4px', borderBottom: idx < thread.length - 1 ? '1px solid var(--sand-line)' : 'none' }}>
                   <div style={{ fontSize: 13 }}>{m.text}</div>
-                  {(m.attachments || []).map((file) => <a key={file.url} href={file.url} target="_blank" rel="noreferrer" className="btn" style={{ display: 'inline-flex', padding: '4px 9px', fontSize: 11, marginTop: 6 }}>Open {file.name}</a>)}
+                  {(m.attachments || []).map((file) => file.url?.startsWith('agreement:') ? <AgreementAttachment key={file.url} file={file} canSign={!mine} onFlash={onFlash} /> : <a key={file.url} href={file.url} target="_blank" rel="noreferrer" className="btn" style={{ display: 'inline-flex', padding: '4px 9px', fontSize: 11, marginTop: 6 }}>Open {file.name}</a>)}
                   <div style={{ fontSize: 11, color: 'var(--ink-soft)', marginTop: 4 }}>
                     {new Date(m.createdAt).toLocaleString()}
                     {mine && <span style={{ marginLeft: 6, color: status === 'Read' ? 'var(--emerald)' : 'var(--ink-soft)' }}>· {status === 'Read' ? '✓✓ Read' : status === 'Delivered' ? '✓✓ Delivered' : '✓ Sent'}</span>}
@@ -6645,7 +6645,7 @@ function MessagesPanel({ onFlash, user, restrictedStaffMessaging = false, initia
         )}
         <form onSubmit={send} className="flex items-end" style={{ gap: 12 }}>
           <div style={{ flex: '1 1 auto', minWidth: 0 }}>
-            <input className="form-input" placeholder="Type a message..." value={text} onChange={(e) => setText(e.target.value)} required />
+            <input className="form-input" placeholder="Type a message..." value={text} onChange={(e) => setText(e.target.value)} required={!attachment} />
             <label className="message-attachment"><span>Attach a file</span><input type="file" aria-label="Attach a file" onChange={(e) => setAttachment(e.target.files?.[0] || null)} />{attachment && <small>{attachment.name}</small>}</label>
           </div>
           <button type="submit" className="btn btn-primary" style={{ flexShrink: 0 }} disabled={sending}>{sending ? 'Sending…' : 'Send'}</button>
