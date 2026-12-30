@@ -1100,7 +1100,8 @@ function FeePlansSection({ institutionId, onFlash }) {
       accessRestrictionPolicy: program.accessRestrictionPolicy || 'block_all',
       reminderDays: (program.reminderRules?.daysBeforeDue || [3]).join(','),
       reminderOnDue: program.reminderRules?.onDueDate !== false,
-      reminderAfterGrace: program.reminderRules?.afterGracePeriod !== false
+      reminderAfterGrace: program.reminderRules?.afterGracePeriod !== false,
+      applyToStudents: true
     });
   }
 
@@ -1109,8 +1110,8 @@ function FeePlansSection({ institutionId, onFlash }) {
     try {
       const body = { ...form, maximumLateFee: form.maximumLateFee === '' ? null : Number(form.maximumLateFee), reminderRules: { daysBeforeDue: form.reminderDays.split(',').map(Number).filter((n) => Number.isInteger(n) && n >= 0), onDueDate: form.reminderOnDue, afterGracePeriod: form.reminderAfterGrace } };
       delete body.reminderDays; delete body.reminderOnDue; delete body.reminderAfterGrace;
-      await apiRequest(`/institution-fees/${institutionId}/programs/${programId}/billing`, { method: 'PATCH', body });
-      onFlash('Billing configuration saved.', 'success');
+      const { students } = await apiRequest(`/institution-fees/${institutionId}/programs/${programId}/billing`, { method: 'PATCH', body });
+      onFlash(`Billing configuration saved.${students?.changed ? ` New bills made for ${students.changed} admitted student(s).` : ''}${students?.kept ? ` ${students.kept} student(s) already paid something, so their old plan stays.` : ''}`, 'success');
       setEditing(null); setForm(null);
       load();
     } catch (err) { onFlash(err.message); } finally { setSaving(false); }
@@ -1185,6 +1186,7 @@ function FeePlansSection({ institutionId, onFlash }) {
                   {RESTRICTION_POLICIES.map((p) => <option key={p} value={p}>{p.replace('_', ' ')}</option>)}
                 </select>
               </label>
+              <label className="text-xs flex items-center" style={{ gap: 6 }}><input type="checkbox" checked={form.applyToStudents} onChange={(e) => setForm({ ...form, applyToStudents: e.target.checked })} /> Also change the bills of students already admitted (unpaid tuition bills are replaced; paid ones stay)</label>
               <div className="flex gap-2">
                 <button type="button" className="btn btn-primary" style={{ padding: '6px 14px', fontSize: '0.78rem' }} disabled={saving} onClick={() => save(p._id)}>{saving ? 'Saving...' : 'Save Billing Configuration'}</button>
                 <button type="button" className="btn" style={{ padding: '6px 14px', fontSize: '0.78rem' }} onClick={() => { setEditing(null); setForm(null); }}>Cancel</button>

@@ -171,6 +171,7 @@ export function ReceivingAccount({ onFlash, onlyIfNeeded = false }) {
       <div className="receiving-head"><strong className="text-sm">Account where buyers pay you</strong>{!edit && data.account && <button type="button" className="btn" onClick={() => setEdit(true)}>Change</button>}</div>
       {!edit && data.account && <dl className="receiving-details"><div><dt>Account holder</dt><dd>{data.account.accountTitle}</dd></div><div><dt>{data.account.method === 'mobile_wallet' ? 'Wallet' : 'Bank'}</dt><dd>{data.account.bankName}</dd></div><div><dt>{data.account.method === 'mobile_wallet' ? 'Wallet number' : 'Account number'}</dt><dd className="mono">{data.account.accountNumber}</dd></div>{data.account.iban && <div><dt>IBAN</dt><dd className="mono">{data.account.iban}</dd></div>}</dl>}
       {!edit && !data.account && <><span className="text-xs" style={{ color: 'var(--ink-soft)' }}>Add your bank or wallet account so students, parents and buyers can pay you for fees, courses, tuition and orders.</span><button type="button" className="btn btn-primary" style={{ justifySelf: 'start', padding: '4px 10px', fontSize: '0.75rem' }} onClick={() => setEdit(true)}>Add account</button></>}
+      {!edit && data.problem && <p role="alert" className="text-xs" style={{ color: 'var(--danger, #b42318)', margin: '6px 0 0' }}><strong>Please correct this account.</strong> {data.problem}</p>}
       {edit && <form onSubmit={save} style={{ display: 'grid', gap: 6, maxWidth: 360 }}>
         <select className="form-select" value={f.method} onChange={(e) => setF({ ...f, method: e.target.value, bankName: '' })}>
           <option value="bank_transfer">Bank account</option>
@@ -181,7 +182,7 @@ export function ReceivingAccount({ onFlash, onlyIfNeeded = false }) {
           {(f.method === 'mobile_wallet' ? data.wallets : data.banks).map((b) => <option key={b} value={b}>{b}</option>)}
         </select>
         <input className="form-input" placeholder="Account holder's name (as on the account)" value={f.accountTitle} onChange={(e) => setF({ ...f, accountTitle: e.target.value })} />
-        <input className="form-input" placeholder={f.method === 'mobile_wallet' ? 'Wallet number (03XXXXXXXXX)' : 'IBAN (PK...) or account number'} value={f.accountNumber} onChange={(e) => setF({ ...f, accountNumber: e.target.value })} />
+        <input className="form-input" placeholder={f.method === 'mobile_wallet' ? 'Wallet number (03XXXXXXXXX)' : 'IBAN (PK + 22 characters)'} value={f.accountNumber} onChange={(e) => setF({ ...f, accountNumber: e.target.value })} />
         <div className="flex gap-2"><button type="submit" className="btn btn-primary">Save</button><button type="button" className="btn" onClick={() => setEdit(false)}>Cancel</button></div>
       </form>}
     </div>
@@ -198,12 +199,12 @@ export function PayoutAccountReminder({ onAdd }) {
     window.addEventListener('careerz:payout-account-saved', check);
     return () => window.removeEventListener('careerz:payout-account-saved', check);
   }, []);
-  if (!state?.needed || state.account) return null;
+  if (!state?.needed || (state.account && !state.problem)) return null;
   return (
     <div role="alert" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', padding: '12px 16px', margin: '0 0 16px', borderRadius: 12, border: '1px solid var(--gold)', background: 'var(--sand)' }}>
       <span style={{ fontSize: 20 }} aria-hidden="true">⚠️</span>
-      <span className="text-sm" style={{ flex: 1, minWidth: 240 }}><strong>Add your bank account to receive payments.</strong> Students, parents and buyers pay you straight into your bank or mobile wallet account. Until you add it, nobody can pay you and you will not receive any payment.</span>
-      <button type="button" className="btn btn-primary" onClick={onAdd}>Add bank account</button>
+      <span className="text-sm" style={{ flex: 1, minWidth: 240 }}>{state.problem ? <><strong>Your saved bank account needs correcting.</strong> {state.problem}</> : <><strong>Add your bank account to receive payments.</strong> Students, parents and buyers pay you straight into your bank or mobile wallet account. Until you add it, nobody can pay you and you will not receive any payment.</>}</span>
+      <button type="button" className="btn btn-primary" onClick={onAdd}>{state.problem ? 'Correct bank account' : 'Add bank account'}</button>
     </div>
   );
 }

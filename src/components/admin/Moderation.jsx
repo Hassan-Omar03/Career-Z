@@ -28,8 +28,8 @@ export function AdminRemovedNote({ item }) {
   );
 }
 
-const KINDS = [['job', 'Jobs'], ['product', 'Marketplace products'], ['scholarship', 'Scholarships']];
-const VIEW = { job: (id) => `/jobs/${id}`, product: (id) => `/marketplace/${id}`, scholarship: (id) => `/scholarships/${id}` };
+const KINDS = [['job', 'Jobs'], ['product', 'Marketplace products'], ['scholarship', 'Scholarships'], ['institution', 'Institutes'], ['course', 'Courses']];
+const VIEW = { job: (id) => `/jobs/${id}`, product: (id) => `/marketplace/${id}`, scholarship: (id) => `/scholarships/${id}`, institution: (id) => `/institutes/${id}`, course: (id) => `/courses/${id}` };
 
 export function AdminModerationPanel({ onFlash }) {
   const [kind, setKind] = useState('job'), [status, setStatus] = useState(''), [q, setQ] = useState(''), [rows, setRows] = useState(null);
@@ -49,7 +49,7 @@ export function AdminModerationPanel({ onFlash }) {
   }
   return (
     <div className="mod-wrap">
-      <p className="text-sm text-muted">Everything goes live after the automatic check. Remove anything that looks fake or suspicious, or a product priced far above the market. The owner sees the reason and cannot put it back; you can restore it.</p>
+      <p className="text-sm text-muted">Everything goes live after the automatic check. Remove anything that looks fake or suspicious, or a product priced far above the market. The owner sees the reason and cannot put it back; you can restore it. A removed institute or course only disappears from the public pages: its own people keep using it.</p>
       <div className="mod-tabs">{KINDS.map(([k, l]) => <button key={k} type="button" className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{l}</button>)}</div>
       <form className="mod-filters" onSubmit={(e) => { e.preventDefault(); load(); }}>
         <input className="form-input" type="search" placeholder="Search title or text" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -64,7 +64,7 @@ export function AdminModerationPanel({ onFlash }) {
               <div className="mod-body">
                 <div className="mod-head">
                   <a href={VIEW[kind](r._id)} target="_blank" rel="noreferrer"><strong>{r.title}</strong></a>
-                  <span className={`tag ${r.status === 'removed_by_admin' ? 'rejected' : ['active', 'open'].includes(r.status) ? 'approved' : ''}`}>{r.status === 'removed_by_admin' ? 'Removed by admin' : r.status.replace(/_/g, ' ')}</span>
+                  <span className={`tag ${r.status === 'removed_by_admin' ? 'rejected' : ['active', 'open', 'approved'].includes(r.status) ? 'approved' : ''}`}>{r.status === 'removed_by_admin' ? 'Removed by admin' : r.status.replace(/_/g, ' ')}</span>
                 </div>
                 <p className="text-xs text-muted">
                   {[r.company, r.category, r.place, kind === 'job' ? (r.salary ? `${r.currency} ${r.salary}` : '') : money(r.currency, r.price), `Posted ${date(r.createdAt)}`].filter(Boolean).join(' · ')}

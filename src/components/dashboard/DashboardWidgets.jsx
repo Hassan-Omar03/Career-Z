@@ -138,7 +138,7 @@ export function WalletCard({ onFlash }) {
     if (!useSaved) {
       if (!payoutBank) return onFlash?.(payoutMethod === 'mobile_wallet' ? 'Choose the mobile wallet.' : 'Choose the bank.');
       if (!accountTitle.trim()) return onFlash?.("Enter the account holder's name.");
-      if (!payoutDetails.trim()) return onFlash?.(payoutMethod === 'mobile_wallet' ? 'Enter the wallet mobile number.' : 'Enter the IBAN or account number.');
+      if (!payoutDetails.trim()) return onFlash?.(payoutMethod === 'mobile_wallet' ? 'Enter the wallet mobile number.' : 'Enter the IBAN.');
     }
     setBusy(true);
     try {
@@ -247,7 +247,7 @@ export function WalletCard({ onFlash }) {
                   {((payoutMethod === 'mobile_wallet' ? payout?.wallets : payout?.banks) || []).map((b) => <option key={b} value={b}>{b}</option>)}
                 </select>
                 <input className="form-input" placeholder="Account holder's name (as on the account)" value={accountTitle} onChange={(e) => setAccountTitle(e.target.value)} />
-                <input className="form-input" placeholder={payoutMethod === 'mobile_wallet' ? 'Wallet mobile number (03XXXXXXXXX)' : 'IBAN (PK...) or account number'} value={payoutDetails} onChange={(e) => setPayoutDetails(e.target.value)} />
+                <input className="form-input" placeholder={payoutMethod === 'mobile_wallet' ? 'Wallet mobile number (03XXXXXXXXX)' : 'IBAN (PK + 22 characters)'} value={payoutDetails} onChange={(e) => setPayoutDetails(e.target.value)} />
                 <span style={{ fontSize: 11, color: 'var(--ink-soft)' }}>Saved for your next withdrawal.</span>
               </>
             ))}
